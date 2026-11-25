@@ -13,19 +13,24 @@ defmodule Refract.Table.Spec.Row do
 
   defstruct [:match, :min_score]
 
-  @type rule ::
+  @type type ::
           :integer
           | :number
+          | {:number, [:currency]}
           | :date
           | :datetime
           | {:date | :datetime, [DateParser.format()]}
+          | :boolean
+
+  @type rule ::
+          type()
           | Regex.t()
           | {atom(), (Refract.cell() -> as_boolean(term()))}
 
   defguard is_type_rule(rule)
-           when rule in [:integer, :number, :date, :datetime] or
+           when rule in [:integer, :number, :date, :datetime, :boolean] or
                   (is_tuple(rule) and tuple_size(rule) == 2 and
-                     elem(rule, 0) in [:date, :datetime] and is_list(elem(rule, 1)))
+                     elem(rule, 0) in [:date, :datetime, :number] and is_list(elem(rule, 1)))
 
   @type rules :: %{String.t() => rule()}
 
@@ -79,8 +84,20 @@ defmodule Refract.Table.Spec.Row do
 
   @spec validate_type_rule!(term()) :: :ok
 
+  def validate_type_rule!({:number, options}), do: validate_number_options(options)
   def validate_type_rule!({_kind, formats}), do: DateParser.validate_formats!(formats)
   def validate_type_rule!(_rule), do: :ok
+
+  defp validate_number_options([:currency]), do: :ok
+
+  defp validate_number_options(options) do
+    raise ArgumentError, "number options must be [:currency], got: #{inspect(options)}"
+  end
+
+  @spec type_name(type()) :: String.t()
+
+  def type_name({kind, _options}), do: Atom.to_string(kind)
+  def type_name(kind), do: Atom.to_string(kind)
 
   @type miss :: %{score: float(), failed: [{String.t(), rule()}]}
 
@@ -109,6 +126,11 @@ defmodule Refract.Table.Spec.Row do
   def passes?(:integer, value), do: match?({:ok, _}, Parse.integer(value))
 
   def passes?(:number, value), do: match?({:ok, _}, Parse.number(value))
+
+  def passes?({:number, [:currency]}, value),
+    do: match?({:ok, _}, Parse.number(value, currency: true))
+
+  def passes?(:boolean, value), do: match?({:ok, _}, Parse.boolean(value))
 
   def passes?(:date, value), do: match?({:ok, _}, Parse.date(value))
 

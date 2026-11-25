@@ -65,6 +65,30 @@ defmodule Refract.Validate.Rules do
     }
   end
 
+  @spec refuse_types!([rule()] | term(), String.t(), String.t()) :: :ok
+
+  def refuse_types!(rules, where, owner) when is_list(rules),
+    do: Enum.each(rules, &refuse_type(&1, where, owner))
+
+  def refuse_types!(_rules, _where, _owner), do: :ok
+
+  @spec with_type([rule()] | term(), Row.type()) :: [rule()] | term()
+
+  def with_type(rules, type) when is_list(rules) do
+    {required, rest} = Enum.split_with(rules, &(&1 == :required))
+
+    required ++ [type | rest]
+  end
+
+  def with_type(rules, _type), do: rules
+
+  defp refuse_type(rule, where, owner) when is_type_rule(rule) do
+    raise ArgumentError,
+          "#{where}: #{Row.type_name(rule)} is a type, give the #{owner} a type"
+  end
+
+  defp refuse_type(_rule, _where, _owner), do: :ok
+
   @spec validate_rules!([rule()]) :: :ok
 
   def validate_rules!(rules) when is_list(rules), do: Enum.each(rules, &validate_rule/1)

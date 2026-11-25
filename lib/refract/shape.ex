@@ -61,6 +61,7 @@ defmodule Refract.Shape do
           | {:invalid_value, {String.t(), term()}}
           | {:invalid_spec, String.t()}
           | {:invalid_shape, String.t()}
+          | {:misplaced_type, {String.t(), String.t()}}
 
   @type load_error ::
           error()
@@ -131,7 +132,12 @@ defmodule Refract.Shape do
     ArgValidator.validate_positive_integer!(version, :version)
     validate_markers(markers)
 
-    validation = Rules.new!(Keyword.fetch!(opts, :validation), spec.header.columns)
+    validation =
+      opts
+      |> Keyword.fetch!(:validation)
+      |> typed_validation(spec.header.types)
+      |> Rules.new!(spec.header.columns)
+
     fields = fields(Keyword.fetch!(opts, :fields))
 
     %__MODULE__{
@@ -143,6 +149,23 @@ defmodule Refract.Shape do
       fields: fields
     }
   end
+
+  defp typed_validation(validation, types) when is_list(validation),
+    do: Keyword.update(validation, :columns, typed_columns(%{}, types), &typed_columns(&1, types))
+
+  defp typed_validation(validation, _types), do: validation
+
+  defp typed_columns(columns, types) when is_map(columns) do
+    Enum.each(columns, fn {column, rules} ->
+      Rules.refuse_types!(rules, "validation rule #{column}", "column")
+    end)
+
+    Enum.reduce(types, columns, fn {column, type}, columns ->
+      Map.update(columns, column, [type], &Rules.with_type(&1, type))
+    end)
+  end
+
+  defp typed_columns(columns, _types), do: columns
 
   defp fields(fields) when is_map(fields),
     do: Map.new(fields, fn {name, opts} -> {field_name(name), Field.new!(opts)} end)
@@ -190,6 +213,15 @@ defmodule Refract.Shape do
   end
 
   @spec describe_error(load_error()) :: String.t()
+
+  def describe_error({:misplaced_type, {"row.match." <> _column = path, word}}),
+    do: "#{path}: #{word} is a type, give the column a type and match it with typed"
+
+  def describe_error({:misplaced_type, {"fields." <> _field = path, word}}),
+    do: "#{path}: #{word} is a type, give the field a type"
+
+  def describe_error({:misplaced_type, {path, word}}),
+    do: "#{path}: #{word} is a type, give the column a type"
 
   def describe_error({:invalid_value, {key, _value}}), do: "invalid_value #{key}"
 

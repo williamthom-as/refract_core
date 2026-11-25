@@ -79,6 +79,10 @@ defmodule Refract.Validate.Issue do
   def describe_rule(:number), do: "must be a number"
   def describe_rule(:date), do: "must be a date"
   def describe_rule(:datetime), do: "must be a datetime"
+  def describe_rule(:boolean), do: "must be a boolean"
+
+  def describe_rule({:number, options}) when is_list(options),
+    do: "must be a number (#{Enum.join(options, ", ")})"
 
   def describe_rule({kind, formats}) when kind in [:date, :datetime] and is_list(formats),
     do: "#{describe_rule(kind)} (#{Enum.join(formats, ", ")})"
