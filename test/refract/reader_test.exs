@@ -132,8 +132,12 @@ defmodule Refract.ReaderTest do
     defp ledger do
       Shape.new(
         name: "ledger",
-        spec: Table.spec(header: [columns: %{"account" => ["account"], "amount" => ["amount"]}]),
-        validation: [columns: %{"amount" => [:number]}]
+        spec:
+          Table.spec(
+            header: [
+              columns: %{"account" => ["account"], "amount" => [names: ["amount"], type: :number]}
+            ]
+          )
       )
     end
 

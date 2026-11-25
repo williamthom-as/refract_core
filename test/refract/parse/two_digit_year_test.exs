@@ -48,8 +48,10 @@ defmodule Refract.Parse.TwoDigitYearTest do
     shape =
       Shape.new(
         name: "statement",
-        spec: Table.spec(header: [columns: %{"date" => ["date"]}]),
-        validation: [columns: %{"date" => [{:date, ["dd/MM/20yy"]}]}]
+        spec:
+          Table.spec(
+            header: [columns: %{"date" => [names: ["date"], type: {:date, ["dd/MM/20yy"]}]}]
+          )
       )
 
     assert {:ok, %{valid: true}} = CSV.validate({:string, "Date\n08/01/25\n31/12/24\n"}, shape)
@@ -59,8 +61,9 @@ defmodule Refract.Parse.TwoDigitYearTest do
   test "a shape map takes a century pattern" do
     map = %{
       "name" => "statement",
-      "header" => %{"columns" => %{"date" => ["date"]}},
-      "validation" => %{"columns" => %{"date" => [%{"date" => ["dd/MM/20yy"]}]}}
+      "header" => %{
+        "columns" => %{"date" => %{"names" => ["date"], "type" => %{"date" => ["dd/MM/20yy"]}}}
+      }
     }
 
     assert {:ok, shape} = Shape.from_map(map)

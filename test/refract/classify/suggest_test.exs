@@ -195,12 +195,12 @@ defmodule Refract.Classify.SuggestTest do
               columns: %{
                 "account_id" => ["account_id"],
                 "customer" => ["customer"],
-                "cost" => ["cost"],
-                "usage_date" => ["usage_date"]
+                "cost" => [names: ["cost"], type: :number],
+                "usage_date" => [names: ["usage_date"], type: :date]
               }
             ],
             row: [
-              match: %{"account_id" => ~r/^\d{12}$/, "cost" => :number, "usage_date" => :date}
+              match: %{"account_id" => ~r/^\d{12}$/, "cost" => :typed, "usage_date" => :typed}
             ]
           )
       )

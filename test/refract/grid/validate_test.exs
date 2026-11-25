@@ -13,14 +13,19 @@ defmodule Refract.Grid.ValidateTest do
       name: "invoice",
       spec:
         Table.spec(
-          header: [columns: %{"sku" => ["sku"], "qty" => ["qty"], "line_total" => ["line total"]}],
-          row: [match: %{"line_total" => :number}],
+          header: [
+            columns: %{
+              "sku" => ["sku"],
+              "qty" => [names: ["qty"], type: :integer],
+              "line_total" => [names: ["line total"], type: :number]
+            }
+          ],
+          row: [match: %{"line_total" => :typed}],
           stop: [:blank]
         ),
       validation: [
         columns: %{
           "sku" => [:required],
-          "qty" => [:integer],
           "line_total" => [:required, {:max, 10_000}]
         }
       ]
@@ -56,7 +61,7 @@ defmodule Refract.Grid.ValidateTest do
 
       assert [
                %{line: 9, column: "line_total", rule: {:max, 10_000}},
-               %{line: 10, column: "line_total", rule: {:max, 10_000}},
+               %{line: 10, column: "line_total", rule: :number},
                %{line: 10, column: "qty", rule: :integer}
              ] = result.issues
     end

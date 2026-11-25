@@ -11,11 +11,11 @@ defmodule Refract.Grid.LocateTest do
 
   @columns %{
     "vendor" => ["vendor", "supplier"],
-    "sku" => ["sku", "product code"],
+    "sku" => [names: ["sku", "product code"], type: :integer],
     "item" => ["item", "description"],
     "cost_per_kg" => ["cost/kg", "unit price"],
     "kg" => ["kg", "qty"],
-    "total" => ["line total", "amount"]
+    "total" => [names: ["line total", "amount"], type: :number]
   }
 
   defp layout(name), do: Path.join(@layouts, name)
@@ -29,7 +29,7 @@ defmodule Refract.Grid.LocateTest do
   defp invoice_spec(opts \\ []) do
     defaults = [
       header: [columns: @columns, required: ["sku", "total"], min_matches: 4],
-      row: [match: %{"sku" => :integer, "total" => :number}],
+      row: [match: %{"sku" => :typed, "total" => :typed}],
       stop: [:blank, {:contains, ~r/invoice total/i}],
       max_misses: 1
     ]

@@ -11,19 +11,28 @@ defmodule Refract.DateFormatsTest do
 
   @dmy {:date, [:dmy, :iso]}
 
-  @columns %{"date" => ["date"], "amount" => ["amount"], "opened_on" => ["opened on"]}
+  @names %{"date" => ["date"], "amount" => ["amount"], "opened_on" => ["opened on"]}
 
   @statement {:string,
               "Date,Amount,Opened On\n03/10/2026,12.50,01/02/2019\n25/10/2026,-4.00,01/02/2019\n"}
 
-  defp spec(opts \\ []), do: Table.spec([header: [columns: @columns]] ++ opts)
+  defp columns(types),
+    do: Map.new(@names, fn {key, names} -> {key, column(names, types[key])} end)
 
-  defp statement(validation),
-    do: Shape.new(name: "statement", spec: spec(), validation: validation)
+  defp column(names, nil), do: names
+  defp column(names, type), do: [names: names, type: type]
+
+  defp spec(types \\ %{}, opts \\ []), do: Table.spec([header: [columns: columns(types)]] ++ opts)
+
+  defp statement(types),
+    do: Shape.new(name: "statement", spec: spec(types))
 
   describe "recognition" do
-    defp row_spec(date_rule),
-      do: spec(row: [match: %{"date" => date_rule, "amount" => :number}])
+    defp row_spec(date_type),
+      do:
+        spec(%{"date" => date_type, "amount" => :number},
+          row: [match: %{"date" => :typed, "amount" => :typed}]
+        )
 
     test "a d/m/Y file matches a {:date, formats} row rule" do
       shape = Shape.new(name: "statement", spec: row_spec(@dmy))
@@ -66,8 +75,13 @@ defmodule Refract.DateFormatsTest do
           name: "statement",
           spec:
             Table.spec(
-              header: [columns: %{"date" => ["date"], "amount" => ["amount"]}],
-              row: [match: %{"date" => @dmy, "amount" => :number}]
+              header: [
+                columns: %{
+                  "date" => [names: ["date"], type: @dmy],
+                  "amount" => [names: ["amount"], type: :number]
+                }
+              ],
+              row: [match: %{"date" => :typed, "amount" => :typed}]
             )
         )
 
@@ -79,8 +93,8 @@ defmodule Refract.DateFormatsTest do
   end
 
   describe "validation" do
-    test "{:date, formats} checks the cell, the issue names the rule as written" do
-      shape = statement(columns: %{"date" => [@dmy]})
+    test "{:date, formats} checks the cell, the issue names the type as written" do
+      shape = statement(%{"date" => @dmy})
       bad = {:string, "Date,Amount,Opened On\n25/10/2026,1.00,x\n31/02/2026,1.00,x\n"}
 
       assert {:ok, %{issues: [%{line: 3, column: "date", rule: @dmy}]}} =
@@ -88,14 +102,14 @@ defmodule Refract.DateFormatsTest do
     end
 
     test "{:datetime, formats} for the date part" do
-      shape = statement(columns: %{"date" => [{:datetime, [:dmy]}]})
+      shape = statement(%{"date" => {:datetime, [:dmy]}})
       source = {:string, "Date,Amount,Opened On\n25/10/2026 09:30,1.00,x\n"}
 
       assert {:ok, %{valid: true}} = CSV.validate(source, shape)
     end
 
     test "each column names its own formats" do
-      shape = statement(columns: %{"date" => [@dmy], "opened_on" => [{:date, [:mdy]}]})
+      shape = statement(%{"date" => @dmy, "opened_on" => {:date, [:mdy]}})
       source = {:string, "Date,Amount,Opened On\n25/10/2026,1.00,12/31/2019\n"}
 
       assert {:ok, %{valid: true}} = CSV.validate(source, shape)
@@ -103,18 +117,18 @@ defmodule Refract.DateFormatsTest do
 
     test "bad formats raise when the shape is built" do
       for formats <- [[:dym], [:dmy, :mdy], []] do
-        assert_raise ArgumentError, fn -> statement(columns: %{"date" => [{:date, formats}]}) end
+        assert_raise ArgumentError, fn -> statement(%{"date" => {:date, formats}}) end
       end
     end
 
-    test "field rules take it too" do
+    test "a field type takes it too" do
       {:ok, grid} = CSV.load({:string, "Opened,25/10/2019\n,\nDate,Amount,Opened On\n"})
 
       shape =
         Shape.new(
           name: "statement",
           spec: spec(),
-          fields: %{"opened" => [label: "opened", rules: [:required, @dmy]]}
+          fields: %{"opened" => [label: "opened", type: @dmy, rules: [:required]]}
         )
 
       assert {:ok, %{valid: true, fields: %{"opened" => "25/10/2019"}}} =
@@ -123,21 +137,21 @@ defmodule Refract.DateFormatsTest do
   end
 
   describe "Shape.from_map/1" do
-    defp map(extra) do
+    defp map(extra, columns) do
       Map.merge(
         %{
           "name" => "statement",
-          "header" => %{"columns" => %{"date" => ["date"], "opened_on" => ["opened on"]}}
+          "header" => %{"columns" => columns}
         },
         extra
       )
     end
 
-    test "{date: [...]} in row match and validation, names and patterns" do
+    test "{date: [...]} on a column, names and patterns, matched in row" do
       map =
-        map(%{
-          "row" => %{"match" => %{"date" => %{"date" => ["dmy", "iso"]}}},
-          "validation" => %{"columns" => %{"opened_on" => [%{"date" => ["dd.MM.yyyy"]}]}}
+        map(%{"row" => %{"match" => %{"date" => "typed"}}}, %{
+          "date" => %{"names" => ["date"], "type" => %{"date" => ["dmy", "iso"]}},
+          "opened_on" => %{"names" => ["opened on"], "type" => %{"date" => ["dd.MM.yyyy"]}}
         })
 
       assert {:ok, shape} = Shape.from_map(map)
@@ -148,11 +162,10 @@ defmodule Refract.DateFormatsTest do
     test "bad formats are an invalid value naming where" do
       rule = %{"date" => ["dym"]}
 
-      assert {:error, {:invalid_value, {"validation.columns.opened_on", ^rule}}} =
-               Shape.from_map(map(%{"validation" => %{"columns" => %{"opened_on" => [rule]}}}))
-
-      assert {:error, {:invalid_value, {"row.match.date", ^rule}}} =
-               Shape.from_map(map(%{"row" => %{"match" => %{"date" => rule}}}))
+      assert {:error, {:invalid_value, {"header.columns.opened_on.type", ^rule}}} =
+               Shape.from_map(
+                 map(%{}, %{"opened_on" => %{"names" => ["opened on"], "type" => rule}})
+               )
     end
 
     @tag :yaml
@@ -161,17 +174,19 @@ defmodule Refract.DateFormatsTest do
       name: statement
       header:
         columns:
-          date: [date]
-          opened_on: [opened on]
+          date:
+            names: [date]
+            type: &dmy
+              date: [dmy, iso]
+          opened_on:
+            names: [opened on]
+            type: *dmy
       row:
         match:
-          date: &dmy
-            date: [dmy, iso]
+          date: typed
       validation:
         columns:
-          opened_on:
-            - required
-            - *dmy
+          opened_on: [required]
       """
 
       {:ok, map} = YamlElixir.read_from_string(yaml)

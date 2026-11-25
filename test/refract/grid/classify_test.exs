@@ -11,11 +11,11 @@ defmodule Refract.Grid.ClassifyTest do
 
   @columns %{
     "vendor" => ["vendor", "supplier"],
-    "sku" => ["sku", "product code"],
+    "sku" => [names: ["sku", "product code"], type: :integer],
     "item" => ["item", "description"],
     "cost_per_kg" => ["cost/kg", "unit price"],
     "kg" => ["kg", "qty"],
-    "total" => ["line total", "amount"]
+    "total" => [names: ["line total", "amount"], type: :number]
   }
 
   @positions %{
@@ -38,7 +38,7 @@ defmodule Refract.Grid.ClassifyTest do
   defp invoice_spec do
     Table.spec(
       header: [columns: @columns, required: ["sku", "total"], min_matches: 4],
-      row: [match: %{"sku" => :integer, "total" => :number}],
+      row: [match: %{"sku" => :typed, "total" => :typed}],
       stop: [:blank, {:contains, ~r/invoice total/i}],
       max_misses: 1
     )
@@ -46,8 +46,8 @@ defmodule Refract.Grid.ClassifyTest do
 
   defp small_spec do
     Table.spec(
-      header: [columns: %{"sku" => ["sku"], "total" => ["total"]}],
-      row: [match: %{"sku" => :integer}]
+      header: [columns: %{"sku" => [names: ["sku"], type: :integer], "total" => ["total"]}],
+      row: [match: %{"sku" => :typed}]
     )
   end
 

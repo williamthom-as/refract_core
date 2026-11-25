@@ -26,7 +26,13 @@ defmodule Refract.DocumentRulesTest do
 
   defp spec do
     Table.spec(
-      header: [columns: %{"sku" => ["sku"], "qty" => ["qty"], "line_total" => ["line total"]}],
+      header: [
+        columns: %{
+          "sku" => ["sku"],
+          "qty" => ["qty"],
+          "line_total" => [names: ["line total"], type: :number]
+        }
+      ],
       stop: [:blank]
     )
   end
@@ -36,7 +42,7 @@ defmodule Refract.DocumentRulesTest do
       name: "acme_invoice",
       spec: spec(),
       validation: [
-        columns: Keyword.get(opts, :columns, %{"line_total" => [:required, :number]}),
+        columns: Keyword.get(opts, :columns, %{"line_total" => [:required]}),
         document: document
       ],
       fields: Keyword.get(opts, :fields, %{"total" => [label: "total", rules: [:required]]})

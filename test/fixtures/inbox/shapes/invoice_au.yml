@@ -4,14 +4,18 @@ markers:
   content: /tax invoice/i
 header:
   columns:
-    sku: [sku, product code]
+    sku:
+      names: [sku, product code]
+      type: integer
     item: [item, description]
     kg: [kg, qty]
-    total: [line total, amount]
+    total:
+      names: [line total, amount]
+      type: number
   required: [sku, total]
   min_matches: 3
 row:
   match:
-    sku: integer
-    total: number
+    sku: typed
+    total: typed
 stop: [blank]

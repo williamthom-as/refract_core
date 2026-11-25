@@ -39,9 +39,9 @@ defmodule Refract.FieldsTest do
   defp default_fields do
     %{
       "invoice_no" => [label: "invoice no", rules: [:required, ~r/^INV-\d+$/]],
-      "issued_on" => [label: "invoice date", take: :below, rules: [:required, :date]],
+      "issued_on" => [label: "invoice date", take: :below, type: :date, rules: [:required]],
       "supplier" => [at: "B5"],
-      "total_due" => [label: ~r/^total due$/i, rules: [:required, :number]]
+      "total_due" => [label: ~r/^total due$/i, type: :number, rules: [:required]]
     }
   end
 
@@ -143,7 +143,7 @@ defmodule Refract.FieldsTest do
         "header" => %{"columns" => %{"sku" => ["sku"]}},
         "fields" => %{
           "invoice_no" => %{"label" => "invoice no", "rules" => ["required", "/^INV-\\d+$/"]},
-          "issued_on" => %{"label" => "invoice date", "take" => "below", "rules" => ["date"]},
+          "issued_on" => %{"label" => "invoice date", "take" => "below", "type" => "date"},
           "supplier" => %{"at" => "B5"}
         }
       }

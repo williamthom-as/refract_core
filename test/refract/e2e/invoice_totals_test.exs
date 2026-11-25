@@ -20,9 +20,13 @@ defmodule Refract.E2E.InvoiceTotalsTest do
       spec:
         Table.spec(
           header: [
-            columns: %{"sku" => ["sku"], "qty" => ["qty"], "line_total" => ["line total"]}
+            columns: %{
+              "sku" => ["sku"],
+              "qty" => [names: ["qty"], type: :number],
+              "line_total" => [names: ["line total"], type: :number]
+            }
           ],
-          row: [match: %{"qty" => :number, "line_total" => :number}],
+          row: [match: %{"qty" => :typed, "line_total" => :typed}],
           stop: [:blank]
         ),
       validation: [
@@ -31,7 +35,7 @@ defmodule Refract.E2E.InvoiceTotalsTest do
       ],
       fields: %{
         "invoice_no" => [label: "invoice no", rules: [:required, ~r/^INV-\d+$/]],
-        "total" => [label: "total", rules: [:required, :number]]
+        "total" => [label: "total", type: :number, rules: [:required]]
       }
     )
   end

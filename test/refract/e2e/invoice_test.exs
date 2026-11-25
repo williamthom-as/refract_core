@@ -82,10 +82,12 @@ defmodule Refract.E2E.InvoiceTest do
         ~w(vendor line_item sku item cost_per_kilo amount_in_kilo total_cost),
         &{&1, [&1]}
       )
+      |> Map.put("sku", names: ["sku"], type: :integer)
+      |> Map.put("total_cost", names: ["total_cost"], type: :number)
 
     Table.spec(
       header: [columns: columns, required: ["sku", "total_cost"]],
-      row: [match: %{"sku" => :integer, "total_cost" => :number}],
+      row: [match: %{"sku" => :typed, "total_cost" => :typed}],
       stop: [:blank]
     )
   end
@@ -95,16 +97,16 @@ defmodule Refract.E2E.InvoiceTest do
       header: [
         columns: %{
           "vendor" => ["vendor"],
-          "sku" => ["sku"],
+          "sku" => [names: ["sku"], type: :integer],
           "item" => ["item"],
           "cost_per_kg" => ["cost/kg"],
           "kg" => ["kg"],
-          "total" => ["line total"]
+          "total" => [names: ["line total"], type: :number]
         },
         required: ["sku", "total"],
         min_matches: 4
       ],
-      row: [match: %{"sku" => :integer, "total" => :number}],
+      row: [match: %{"sku" => :typed, "total" => :typed}],
       stop: [:blank, {:contains, ~r/invoice total/i}],
       max_misses: 1
     )

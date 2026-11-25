@@ -12,8 +12,8 @@ defmodule Refract.Validate.RecordTest do
   @columns %{
     "order_no" => ["order no"],
     "line_no" => ["line no"],
-    "qty" => ["qty"],
-    "line_total" => ["line total"]
+    "qty" => [names: ["qty"], type: :integer],
+    "line_total" => [names: ["line total"], type: :number]
   }
 
   defp shape(validation, opts \\ []) do
@@ -35,7 +35,7 @@ defmodule Refract.Validate.RecordTest do
 
   defp lines do
     shape(
-      columns: %{"qty" => [:required, :integer], "line_total" => [:number]},
+      columns: %{"qty" => [:required]},
       rows: [{:has_total, &(&1["line_total"] not in [nil, ""])}]
     )
   end
@@ -123,7 +123,11 @@ defmodule Refract.Validate.RecordTest do
       shape =
         Shape.new(
           name: "order",
-          spec: Table.spec(header: [columns: @columns], row: [match: %{"line_total" => :number}]),
+          spec:
+            Table.spec(
+              header: [columns: Map.put(@columns, "line_total", ["line total"])],
+              row: [match: %{"line_total" => ~r/^\d/}]
+            ),
           validation: [columns: %{}]
         )
 
@@ -132,7 +136,7 @@ defmodule Refract.Validate.RecordTest do
       assert {:ok, %Validate.Result{issues: [issue]}} =
                CSV.validate(source, shape, identify_by: "order_no")
 
-      assert %{rule: {:recognition, :number}, record: %{"order_no" => "SO-7"}} = issue
+      assert %{rule: {:recognition, %Regex{}}, record: %{"order_no" => "SO-7"}} = issue
     end
 
     test "a missing column at the header has no record" do
@@ -149,7 +153,7 @@ defmodule Refract.Validate.RecordTest do
       shape =
         shape(
           [
-            columns: %{"qty" => [:integer]},
+            columns: %{},
             document: [{:never, fn _document -> false end}]
           ],
           fields: %{"customer" => [label: "customer", rules: [:required]]}

@@ -16,7 +16,9 @@ defmodule Refract.E2E.OnboardSourceTest do
     "usage_date" => ["usage_date"]
   }
 
-  @rules %{"account_id" => ~r/^\d{12}$/, "cost" => :number, "usage_date" => :date}
+  @types %{"cost" => :number, "usage_date" => :date}
+
+  @rules %{"account_id" => ~r/^\d{12}$/, "cost" => :typed, "usage_date" => :typed}
 
   @known {:string,
           "account_id,customer,cost,usage_date\n" <>
@@ -33,8 +35,14 @@ defmodule Refract.E2E.OnboardSourceTest do
     do:
       Shape.new(
         name: "billing",
-        spec: Table.spec(header: [columns: columns], row: [match: @rules])
+        spec: Table.spec(header: [columns: typed(columns)], row: [match: @rules])
       )
+
+  defp typed(columns),
+    do: Map.new(columns, fn {column, names} -> {column, typed_column(names, @types[column])} end)
+
+  defp typed_column(names, nil), do: names
+  defp typed_column(names, type), do: [names: names, type: type]
 
   defp with_suggestions(columns, report) do
     Map.new(columns, fn {column, aliases} ->

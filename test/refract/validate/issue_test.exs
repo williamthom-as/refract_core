@@ -86,8 +86,13 @@ defmodule Refract.Validate.IssueTest do
     shape =
       Shape.new(
         name: "ledger",
-        spec: Table.spec(header: [columns: %{"account" => ["account"], "amount" => ["amount"]}]),
-        validation: [columns: %{"account" => [:required], "amount" => [:number]}]
+        spec:
+          Table.spec(
+            header: [
+              columns: %{"account" => ["account"], "amount" => [names: ["amount"], type: :number]}
+            ]
+          ),
+        validation: [columns: %{"account" => [:required]}]
       )
 
     source = {:string, "Account,Amount\n,1.00\nA-100,n/a\n"}

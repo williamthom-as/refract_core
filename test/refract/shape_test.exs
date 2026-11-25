@@ -13,14 +13,14 @@ defmodule Refract.ShapeTest do
 
   @columns %{
     "vendor" => ["vendor", "supplier"],
-    "sku" => ["sku", "product code", ~r/^item\s*no/i],
-    "total" => ["line total", "amount"]
+    "sku" => [names: ["sku", "product code", ~r/^item\s*no/i], type: :integer],
+    "total" => [names: ["line total", "amount"], type: :number]
   }
 
   defp invoice_spec do
     Table.spec(
       header: [columns: @columns, required: ["sku", "total"], min_matches: 2],
-      row: [match: %{"sku" => :integer, "total" => :number}, min_score: 0.5],
+      row: [match: %{"sku" => :typed, "total" => :typed}, min_score: 0.5],
       stop: [:blank, {:contains, ~r/^total/i}],
       max_misses: 1
     )
@@ -34,13 +34,13 @@ defmodule Refract.ShapeTest do
       "header" => %{
         "columns" => %{
           "vendor" => ["vendor", "supplier"],
-          "sku" => ["sku", "product code", "/^item\\s*no/i"],
-          "total" => ["line total", "amount"]
+          "sku" => %{"names" => ["sku", "product code", "/^item\\s*no/i"], "type" => "integer"},
+          "total" => %{"names" => ["line total", "amount"], "type" => "number"}
         },
         "required" => ["sku", "total"],
         "min_matches" => 2
       },
-      "row" => %{"match" => %{"sku" => "integer", "total" => "number"}, "min_score" => 0.5},
+      "row" => %{"match" => %{"sku" => "typed", "total" => "typed"}, "min_score" => 0.5},
       "stop" => ["blank", %{"contains" => "/^total/i"}],
       "max_misses" => 1
     }
@@ -159,9 +159,12 @@ defmodule Refract.ShapeTest do
       assert {:ok, %{"id" => 0}} = Table.match_header(shape.spec, ["id42"])
     end
 
-    test "date and datetime rules" do
+    test "date and datetime types, matched in row" do
       for name <- ["date", "datetime"] do
-        map = put_in_map(minimal_map(), ["row"], %{"match" => %{"id" => name}})
+        map =
+          minimal_map()
+          |> put_in_map(["header", "columns", "id"], %{"names" => ["id"], "type" => name})
+          |> put_in_map(["row"], %{"match" => %{"id" => "typed"}})
 
         assert {:ok, shape} = Shape.from_map(map)
         assert shape.spec.row.match == %{"id" => String.to_existing_atom(name)}
@@ -236,7 +239,7 @@ defmodule Refract.ShapeTest do
     end
 
     test "spec level problems" do
-      map = put_in_map(minimal_map(), ["row"], %{"match" => %{"nope" => "integer"}})
+      map = put_in_map(minimal_map(), ["row"], %{"match" => %{"nope" => "/x/"}})
 
       assert {:error, {:invalid_spec, message}} = Shape.from_map(map)
       assert message =~ "nope"

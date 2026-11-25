@@ -53,11 +53,15 @@ defmodule Refract.ClassifyTest do
           spec:
             Table.spec(
               header: [
-                columns: %{"sku" => ["sku"], "total" => ["total"], "shipped_on" => ["shipped on"]},
+                columns: %{
+                  "sku" => ["sku"],
+                  "total" => [names: ["total"], type: :number],
+                  "shipped_on" => [names: ["shipped on"], type: :date]
+                },
                 required: ["sku", "total"],
                 min_matches: 2
               ],
-              row: [match: %{"total" => :number, "shipped_on" => :date}]
+              row: [match: %{"total" => :typed, "shipped_on" => :typed}]
             )
         )
 
@@ -156,8 +160,13 @@ defmodule Refract.ClassifyTest do
       narrow =
         Shape.from_map!(%{
           "name" => "narrow",
-          "header" => %{"columns" => %{"sku" => ["sku"], "total" => ["line total"]}},
-          "row" => %{"match" => %{"total" => "integer"}}
+          "header" => %{
+            "columns" => %{
+              "sku" => ["sku"],
+              "total" => %{"names" => ["line total"], "type" => "integer"}
+            }
+          },
+          "row" => %{"match" => %{"total" => "typed"}}
         })
 
       assert {:ok, %Result{verdict: :match, reason: nil, shape: %Shape{name: "invoice"}}} =
@@ -281,8 +290,13 @@ defmodule Refract.ClassifyTest do
       shape =
         Shape.from_map!(%{
           "name" => "invoice",
-          "header" => %{"columns" => %{"sku" => ["sku"], "total" => ["line total"]}},
-          "row" => %{"match" => %{"sku" => "integer", "total" => "number"}}
+          "header" => %{
+            "columns" => %{
+              "sku" => %{"names" => ["sku"], "type" => "integer"},
+              "total" => %{"names" => ["line total"], "type" => "number"}
+            }
+          },
+          "row" => %{"match" => %{"sku" => "typed", "total" => "typed"}}
         })
 
       source = {:string, "SKU,Line Total\n78632478,3\n,\n , \t\n12319082,5\n"}
