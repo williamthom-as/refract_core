@@ -193,14 +193,14 @@ header:
   columns:
     account: [account, acct no]
     customer: [customer, client]
-    cost: [cost, amount]
+    cost: {names: [cost, amount], type: number}
     usage_date: [usage_date, date]
   required: [account, cost]
   min_matches: 2
 row:
   match:
     account: /^\d{12}$/
-    cost: number
+    cost: typed
 stop: [blank]
 ```
 
@@ -220,13 +220,13 @@ bill =
           columns: %{
             "account" => ["account", "acct no"],
             "customer" => ["customer", "client"],
-            "cost" => ["cost", "amount"],
+            "cost" => [names: ["cost", "amount"], type: :number],
             "usage_date" => ["usage_date", "date"]
           },
           required: ["account", "cost"],
           min_matches: 2
         ],
-        row: [match: %{"account" => ~r/^\d{12}$/, "cost" => :number}],
+        row: [match: %{"account" => ~r/^\d{12}$/, "cost" => :typed}],
         stop: [:blank]
       )
   )
@@ -234,7 +234,8 @@ bill =
 
 - **aliases** - every spelling a source uses (first listed wins if file holds two or more of them)
 - **`required` / `min_matches`** - mandatory of what a header needs to be this shape
-- **row rules** - `integer`, `number`, `date`, `datetime`, a regex, or a function
+- **types** - a column's long form `{names: [...], type: ...}`: `integer`, `number` (`{number: [currency]}`), `date` / `datetime` (`{date: [dmy]}`), `boolean`; said once, on the column, a type anywhere else is an error
+- **row rules** - `typed` (the column's type), a regex, or a function
 - **markers** - `file:` and `content:` regexes that break a tie between lookalike shapes
 
 ### Classify
@@ -352,20 +353,20 @@ invoice =
           columns: %{
             "sku" => ["sku"],
             "description" => ["description"],
-            "qty" => ["qty"],
+            "qty" => [names: ["qty"], type: :integer],
             "unit_price" => ["unit price"],
-            "line_total" => ["line total"]
+            "line_total" => [names: ["line total"], type: :number]
           },
           required: ["sku", "line_total"]
         ],
-        row: [match: %{"line_total" => :number}],
+        row: [match: %{"line_total" => :typed}],
         stop: [:blank]
       ),
     validation: [
       columns: %{
         "sku" => [:required, ~r/^[A-Z]-\d{3}$/],
-        "qty" => [:required, :integer, {:min, 1}],
-        "line_total" => [:required, :number, {:max, 10_000}]
+        "qty" => [:required, {:min, 1}],
+        "line_total" => [:required, {:max, 10_000}]
       },
       rows: [{:line_total_adds_up, &line_total_adds_up?/1}]
     ]
@@ -397,7 +398,8 @@ result
 | 8 | sku | `~r/^[A-Z]-\d{3}$/` | `x-1` | not a capital letter, a dash and three digits |
 | 8 | | `:line_total_adds_up` | | with no qty the line cannot add up |
 
-- **column rules** - `:required`, `:integer`, `:number`, `:date`, `:datetime`, a regex, `{:min, n}` / `{:max, n}` (inclusive) / `{:above, n}` / `{:below, n}` (strict; numbers in any form, or dates), `{:in, values}`, a named function `{:name, fun}`, a [validator module](#custom-validators); a column reports its first failing rule; a blank cell fails only `:required`
+- **types** - a typed column's cell that breaks its type is an issue (`must be a number`), no rule needed
+- **column rules** - `:required`, a regex, `{:min, n}` / `{:max, n}` (inclusive) / `{:above, n}` / `{:below, n}` (strict; numbers in any form, or dates), `{:in, values}`, a named function `{:name, fun}`, a [validator module](#custom-validators); a column reports its first failing rule; a blank cell fails only `:required`
 - **row rules** - named functions over the whole row (reported by name)
 - **lines** - issues report the line in the file, failures are reported and the rows after it are still checked
 - **values** - issues carry no cell values unless `values: true`
@@ -411,14 +413,18 @@ Rows already in a pipeline, split good from bad:
   |> Enum.split_with(&match?({:ok, _row}, &1))
 ```
 
-In YAML, column rules go under `validation:` (row rules are Elixir only):
+In YAML, types go on the column and column rules under `validation:` (row rules are Elixir only):
 
 ```yaml
+header:
+  columns:
+    qty: {names: [qty], type: integer}
+    line_total: {names: [line total], type: number}
 validation:
   columns:
     sku: [required, /^[A-Z]-\d{3}$/]
-    qty: [required, integer, {min: 1}]
-    line_total: [required, number, {max: 10000}]
+    qty: [required, {min: 1}]
+    line_total: [required, {max: 10000}]
 ```
 
 #### Fields (around the table)
@@ -452,8 +458,8 @@ invoice =
     validation: [...],
     fields: %{
       "invoice_no" => [label: "invoice no", rules: [:required, ~r/^INV-\d+$/]],
-      "issued_on" => [label: "invoice date", rules: [:required, :date]],
-      "total" => [label: "total", rules: [:required, :number]]
+      "issued_on" => [label: "invoice date", type: :date, rules: [:required]],
+      "total" => [label: "total", type: :number, rules: [:required]]
     }
   )
 
@@ -470,7 +476,7 @@ hd(result.issues)
 ```
 
 - **find content by** - `label:` (the cell right (or `take: :below`) of the label, can be a string or a regex) or `at: "B2"` (spreadsheet style cell reference).
-- **rules** - the same rules as columns, a field breaking one is an issue with `field:` and its labels line (nil when the label is missing, as here: this invoice has no date)
+- **rules** - the same rules and `type:` as columns, a field breaking one is an issue with `field:` and its labels line (nil when the label is missing, as here: this invoice has no date)
 - **reading only** - `fields/3` on any reader, `Refract.Grid.fields(grid, shape)` on a loaded grid
 - **memory** - a shape with fields is validated on the whole file in memory (forms are small, `max_bytes:` guards it)
 
@@ -494,7 +500,7 @@ invoice =
       columns: %{...},
       document: [{:total_matches_lines, total_matches_lines}]
     ],
-    fields: %{"total" => [label: "total", rules: [:required, :number]]}
+    fields: %{"total" => [label: "total", type: :number, rules: [:required]]}
   )
 
 {:ok, result} = Refract.CSV.validate("acme_invoice_0413.csv", invoice)
