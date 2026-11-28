@@ -4,14 +4,19 @@ defmodule Refract.Table do
   by its columns, then find it anywhere in a file. useful if your file is not in a strict tabular
   format, or has multiple tables in it.
 
-  header columns take aliases and regexes, rows take rules, stop ends the table.
+  header columns take aliases and regexes and a type, rows take rules (`:typed` for the column's type), stop ends the table.
 
   `locate` searches the first `within:` lines and streams the rows below
 
       spec =
         Refract.Table.spec(
-          header: [columns: %{"sku" => ["sku"], "total" => ["line total", "total"]}],
-          row: [match: %{"sku" => :integer, "total" => :number}],
+          header: [
+            columns: %{
+              "sku" => [names: ["sku"], type: :integer],
+              "total" => [names: ["line total", "total"], type: :number]
+            }
+          ],
+          row: [match: %{"sku" => :typed, "total" => :typed}],
           stop: [:blank]
         )
 
