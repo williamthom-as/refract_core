@@ -114,8 +114,18 @@ defmodule Refract.E2E.InvoiceTest do
 
   defp sum(rows, column) do
     rows
-    |> Enum.map(fn row -> row |> Map.fetch!(column) |> Float.parse() |> elem(0) end)
-    |> Enum.sum()
+    |> Enum.map(&Map.fetch!(&1, column))
+    |> Enum.reduce(Decimal.new(0), &Decimal.add/2)
+  end
+
+  defp typed_golden_rows do
+    Enum.map(@golden_rows, fn row ->
+      %{
+        row
+        | "sku" => String.to_integer(row["sku"]),
+          "total_cost" => Decimal.new(row["total_cost"])
+      }
+    end)
   end
 
   describe "tidy invoice by fixed refs" do
@@ -134,7 +144,7 @@ defmodule Refract.E2E.InvoiceTest do
       grid = load!(@golden)
       rows = Grid.table(grid, at: "A4:G10")
 
-      assert sum(rows, "total_cost") == grid |> Grid.cell("G12") |> String.to_float()
+      assert Decimal.eq?(sum(rows, "total_cost"), grid |> Grid.cell("G12") |> Decimal.new())
     end
   end
 
@@ -157,7 +167,7 @@ defmodule Refract.E2E.InvoiceTest do
       assert {:ok, table} = Grid.locate(grid, golden_spec())
 
       assert table.header_row == 4
-      assert Enum.to_list(table.rows) == @golden_rows
+      assert Enum.to_list(table.rows) == typed_golden_rows()
     end
 
     test "labels find the same values as the fixed refs" do
@@ -179,9 +189,9 @@ defmodule Refract.E2E.InvoiceTest do
       assert table.header == ["vendor", "sku", "item", "cost_per_kg", "kg", "total"]
 
       assert table.rows |> Enum.to_list() |> Enum.map(& &1["sku"]) == [
-               "78632478",
-               "12319082",
-               "90834222"
+               78_632_478,
+               12_319_082,
+               90_834_222
              ]
 
       assert Grid.value(grid, label: "Invoice No") == "INV-0042"
@@ -195,8 +205,10 @@ defmodule Refract.E2E.InvoiceTest do
 
       {:ok, table} = Grid.locate(grid, messy_spec())
 
-      assert sum(table.rows, "total") ==
-               grid |> Grid.value(label: ~r/invoice total/i) |> String.to_float()
+      assert Decimal.eq?(
+               sum(table.rows, "total"),
+               grid |> Grid.value(label: ~r/invoice total/i) |> Decimal.new()
+             )
     end
 
     test "the subtotal is not a row" do

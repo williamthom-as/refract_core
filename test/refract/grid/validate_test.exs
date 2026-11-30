@@ -86,8 +86,10 @@ defmodule Refract.Grid.ValidateTest do
     test "options pass through" do
       grid = load!({:string, @form})
 
-      assert {:ok, %{issues: [%{value: "12500.00"} | _rest]}} =
+      assert {:ok, %{issues: [%{value: %Decimal{} = value} | _rest]}} =
                Grid.validate(grid, invoice(), values: true)
+
+      assert Decimal.eq?(value, Decimal.new("12500.00"))
 
       assert {:error, {:header_not_found, _miss}} = Grid.validate(grid, invoice(), header_row: 2)
     end

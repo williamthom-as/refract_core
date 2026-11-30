@@ -72,7 +72,7 @@ defmodule Refract.Table.Body do
          missed,
          %__MODULE__{spec: spec, positions: positions, values: values} = body
        ) do
-    mapped_row = Table.ordered_row(line, positions)
+    mapped_row = line |> Table.ordered_row(positions) |> Table.typed_row(spec.header.types)
     report = %{Row.report(spec.row, mapped_row, values: values) | row: row}
 
     counted(report, mapped_row, missed, limit(body))

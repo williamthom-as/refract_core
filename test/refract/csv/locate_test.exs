@@ -20,37 +20,37 @@ defmodule Refract.CSV.LocateTest do
   @rows [
     %{
       "vendor" => "ABC123",
-      "sku" => "78632478",
+      "sku" => 78_632_478,
       "item" => "apple",
       "cost_per_kg" => "1.5",
       "kg" => "2",
-      "total" => "3"
+      "total" => Decimal.new("3")
     },
     %{
       "vendor" => "DEF567",
-      "sku" => "12319082",
+      "sku" => 12_319_082,
       "item" => "oarnge",
       "cost_per_kg" => "2.5",
       "kg" => "2",
-      "total" => "5"
+      "total" => Decimal.new("5")
     },
     %{
       "vendor" => "DEF567",
-      "sku" => "90834222",
+      "sku" => 90_834_222,
       "item" => "pear",
       "cost_per_kg" => "0.5",
       "kg" => "3",
-      "total" => "1.5"
+      "total" => Decimal.new("1.5")
     }
   ]
 
   @subtotal %{
     "vendor" => "",
-    "sku" => "",
+    "sku" => nil,
     "item" => "Subtotal",
     "cost_per_kg" => "",
     "kg" => "",
-    "total" => "8"
+    "total" => Decimal.new("8")
   }
 
   defp layout(name), do: Path.join(@layouts, name)
@@ -109,7 +109,8 @@ defmodule Refract.CSV.LocateTest do
       source = {:string, "Vendor;SKU;Item;Kg;Line Total\nABC123;78632478;apple;2;3\n"}
 
       assert {:ok, table} = CSV.locate(source, invoice_spec())
-      assert [%{"sku" => "78632478", "total" => "3"}] = Enum.to_list(table.rows)
+      assert [%{"sku" => 78_632_478, "total" => total}] = Enum.to_list(table.rows)
+      assert total == Decimal.new("3")
     end
 
     test "unknown options raise" do
@@ -146,9 +147,9 @@ defmodule Refract.CSV.LocateTest do
 
       assert Enum.to_list(table.rows) == [
                %{
-                 "sku" => "1",
+                 "sku" => 1,
                  "item" => "apple",
-                 "total" => "3",
+                 "total" => Decimal.new("3"),
                  "cost_per_kg" => nil,
                  "kg" => nil,
                  "vendor" => nil
@@ -166,7 +167,7 @@ defmodule Refract.CSV.LocateTest do
       source = {:string, "SKU,Item,Kg,Line Total\n1,apple,2,3\n,,,\n2,pear,1,2\n"}
 
       assert {:ok, table} = CSV.locate(source, invoice_spec(stop: [], max_misses: 0))
-      assert [%{"sku" => "1"}, %{"sku" => "2"}] = Enum.to_list(table.rows)
+      assert [%{"sku" => 1}, %{"sku" => 2}] = Enum.to_list(table.rows)
     end
 
     test "on_miss: :skip drops miss rows by default" do
@@ -247,7 +248,8 @@ defmodule Refract.CSV.LocateTest do
       assert {:ok, %Table{header_row: 4, rows: rows}} =
                CSV.locate(@two_tables, invoice_spec(), header_row: 4)
 
-      assert [%{"sku" => "1", "total" => "3"}] = Enum.to_list(rows)
+      assert [%{"sku" => 1, "total" => total}] = Enum.to_list(rows)
+      assert total == Decimal.new("3")
     end
 
     test "a line that is not the header is header_not_found naming that line" do
@@ -304,7 +306,7 @@ defmodule Refract.CSV.LocateTest do
         )
 
       assert {:ok, table} = CSV.locate({:stream, lines}, spec, within: 2)
-      assert Enum.to_list(table.rows) == [%{"sku" => "1", "total" => "2"}]
+      assert Enum.to_list(table.rows) == [%{"sku" => 1, "total" => "2"}]
     end
   end
 end

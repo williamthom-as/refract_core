@@ -20,7 +20,7 @@ defmodule Refract.Validate.Check do
   def passes?({:below, %Date{} = bound}, cell), do: date_compare(cell, bound) == :lt
   def passes?({:above, bound}, cell), do: number_compare(cell, bound) == :gt
   def passes?({:below, bound}, cell), do: number_compare(cell, bound) == :lt
-  def passes?({:in, values}, cell), do: text(cell) in Enum.map(values, &text/1)
+  def passes?({:in, values}, cell), do: Enum.any?(values, &same_value?(&1, cell))
   def passes?(rule, cell) when is_type_rule(rule), do: Row.passes?(rule, cell)
 
   def passes?({name, fun}, cell) when is_atom(name) and is_function(fun, 1),
@@ -32,6 +32,9 @@ defmodule Refract.Validate.Check do
   def passes?(module, cell) when is_atom(module), do: holds?(&module.valid?(&1, []), cell)
 
   def passes?(rule, cell), do: Row.passes?(rule, cell)
+
+  defp same_value?(%Decimal{} = value, %Decimal{} = cell), do: Decimal.eq?(value, cell)
+  defp same_value?(value, cell), do: text(value) == text(cell)
 
   @spec holds?((term() -> as_boolean(term())), term()) :: boolean()
 

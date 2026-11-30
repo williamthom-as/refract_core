@@ -347,7 +347,7 @@ defmodule Refract.ClassifyTest do
     test "values: true keeps row cells" do
       invoice = "invoice.csv" |> classify(["invoice"], values: true) |> candidate("invoice")
 
-      assert hd(invoice.rows).columns["sku"].cell == "78632478"
+      assert hd(invoice.rows).columns["sku"].cell == 78_632_478
     end
 
     test "within: limits the sample" do

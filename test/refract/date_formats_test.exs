@@ -48,7 +48,7 @@ defmodule Refract.DateFormatsTest do
 
     test "locate keeps every row" do
       assert {:ok, table} = CSV.locate(@statement, row_spec(@dmy))
-      assert [%{"date" => "03/10/2026"}, %{"date" => "25/10/2026"}] = Enum.to_list(table.rows)
+      assert [%{"date" => ~D[2026-10-03]}, %{"date" => ~D[2026-10-25]}] = Enum.to_list(table.rows)
     end
 
     test "unknown formats, no formats, or day first and month first together raise" do
@@ -64,7 +64,7 @@ defmodule Refract.DateFormatsTest do
       euro = {:string, "Date,Amount,Opened On\n25.10.2026,1.00,x\n"}
 
       assert {:ok, table} = CSV.locate(euro, row_spec({:date, ["dd.MM.yyyy"]}))
-      assert [%{"date" => "25.10.2026"}] = Enum.to_list(table.rows)
+      assert [%{"date" => ~D[2026-10-25]}] = Enum.to_list(table.rows)
     end
   end
 
@@ -131,7 +131,7 @@ defmodule Refract.DateFormatsTest do
           fields: %{"opened" => [label: "opened", type: @dmy, rules: [:required]]}
         )
 
-      assert {:ok, %{valid: true, fields: %{"opened" => "25/10/2019"}}} =
+      assert {:ok, %{valid: true, fields: %{"opened" => ~D[2019-10-25]}}} =
                Grid.validate(grid, shape)
     end
   end

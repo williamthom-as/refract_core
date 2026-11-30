@@ -24,6 +24,7 @@ defmodule Refract.Table do
       Enum.to_list(table.rows)
   """
 
+  alias Refract.Table.Cast
   alias Refract.Table.Concat
   alias Refract.Table.Locate
   alias Refract.Table.Report
@@ -89,6 +90,11 @@ defmodule Refract.Table do
   def ordered_row(row, positions) do
     Map.new(positions, fn {name, pos} -> {name, Enum.at(row, pos)} end)
   end
+
+  @spec typed_row(Refract.row(), %{String.t() => Refract.Table.Spec.Row.type()}) ::
+          Refract.row()
+
+  def typed_row(row, types), do: Cast.row(row, types)
 
   @spec locate(Enumerable.t(), Spec.t(), keyword()) ::
           {:ok, t()} | {:error, {:header_not_found, Locate.header_miss()}}

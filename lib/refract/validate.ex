@@ -60,12 +60,13 @@ defmodule Refract.Validate do
 
     validate_positive_integer!(max_tracked, :max_tracked)
 
-    %Shape{validation: %Rules{columns: columns, rows: row_rules, unique: unique}} =
+    %Shape{spec: spec, validation: %Rules{columns: columns, rows: row_rules, unique: unique}} =
       Shape.resolve(shape)
 
     columns = Enum.sort(columns)
 
     rows
+    |> Stream.map(&Refract.Table.typed_row(&1, spec.header.types))
     |> Stream.with_index(1)
     |> mark_rows(checks(unique, max_tracked), {columns, row_rules, values}, identify_by)
   end

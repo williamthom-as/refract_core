@@ -22,6 +22,7 @@ defmodule Refract.Grid do
   alias Refract.Shape
   alias Refract.Shape.Field
   alias Refract.Table
+  alias Refract.Table.Cast
   alias Refract.Table.Locate
   alias Refract.Table.Spec
   alias Refract.Validate
@@ -97,7 +98,9 @@ defmodule Refract.Grid do
   def located_fields(%__MODULE__{} = grid, shape) do
     %Shape{fields: fields} = Shape.resolve(shape)
 
-    Map.new(fields, fn {name, field} -> {name, field_value(grid, field)} end)
+    Map.new(fields, fn {name, field} ->
+      {name, grid |> field_value(field) |> typed_field(field)}
+    end)
   end
 
   @spec cell(t(), String.t()) :: Refract.cell()
@@ -134,4 +137,7 @@ defmodule Refract.Grid do
     do: Lookup.value_line(grid, label: label, take: take)
 
   defp field_value(grid, %Field{at: at}), do: Lookup.cell_line(grid, at)
+
+  defp typed_field(located, %Field{type: nil}), do: located
+  defp typed_field({value, line}, %Field{type: type}), do: {Cast.cell(value, type), line}
 end

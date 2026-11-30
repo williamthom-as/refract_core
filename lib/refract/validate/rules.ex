@@ -2,6 +2,7 @@ defmodule Refract.Validate.Rules do
   @moduledoc false
 
   alias Refract.Parse.Date, as: DateParser
+  alias Refract.Table.Cast
   alias Refract.Table.Spec.Row
   alias Refract.Validate.Validator
 
@@ -77,10 +78,15 @@ defmodule Refract.Validate.Rules do
   def with_type(rules, type) when is_list(rules) do
     {required, rest} = Enum.split_with(rules, &(&1 == :required))
 
-    required ++ [type | rest]
+    required ++ [type | Enum.map(rest, &typed_rule(&1, type))]
   end
 
   def with_type(rules, _type), do: rules
+
+  defp typed_rule({:in, values}, type) when is_list(values),
+    do: {:in, Enum.map(values, &Cast.cell(&1, type))}
+
+  defp typed_rule(rule, _type), do: rule
 
   defp refuse_type(rule, where, owner) when is_type_rule(rule) do
     raise ArgumentError,

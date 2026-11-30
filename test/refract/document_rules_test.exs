@@ -108,10 +108,13 @@ defmodule Refract.DocumentRulesTest do
                        %{
                          fields: %{"total" => "136.50"},
                          rows: [
-                           %{"sku" => "A-100", "qty" => "3", "line_total" => "37.50"},
-                           %{"sku" => "B-200", "qty" => "1", "line_total" => "99.00"}
+                           %{"sku" => "A-100", "qty" => "3", "line_total" => line_37},
+                           %{"sku" => "B-200", "qty" => "1", "line_total" => line_99}
                          ]
                        }}
+
+      assert Decimal.eq?(line_37, Decimal.new("37.50"))
+      assert Decimal.eq?(line_99, Decimal.new("99.00"))
     end
 
     test "a rule that raises fails" do

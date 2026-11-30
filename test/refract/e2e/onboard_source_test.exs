@@ -84,14 +84,14 @@ defmodule Refract.E2E.OnboardSourceTest do
              %{
                "account_id" => "123456789012",
                "customer" => "alice",
-               "cost" => "4.00",
-               "usage_date" => "2026-10-03"
+               "cost" => Decimal.new("4.00"),
+               "usage_date" => ~D[2026-10-03]
              },
              %{
                "account_id" => "123456789013",
                "customer" => "bob",
-               "cost" => "0.75",
-               "usage_date" => "2026-10-04"
+               "cost" => Decimal.new("0.75"),
+               "usage_date" => ~D[2026-10-04]
              }
            ]
   end

@@ -542,8 +542,8 @@ defmodule Refract.TableTest do
       assert {:ok, table} = Table.locate(lines, optional_spec(), on_miss: :skip)
 
       assert Enum.to_list(table.rows) == [
-               %{"sku" => "A-100", "total" => "3.50", "shipped_on" => nil},
-               %{"sku" => "B-200", "total" => "4.25", "shipped_on" => nil}
+               %{"sku" => "A-100", "total" => Decimal.new("3.50"), "shipped_on" => nil},
+               %{"sku" => "B-200", "total" => Decimal.new("4.25"), "shipped_on" => nil}
              ]
     end
 

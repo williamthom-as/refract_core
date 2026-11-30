@@ -81,11 +81,11 @@ defmodule Refract.Grid.ClassifyTest do
 
       row = %{
         "vendor" => "ABC123",
-        "sku" => "78632478",
+        "sku" => 78_632_478,
         "item" => "apple",
         "cost_per_kg" => "1.5",
         "kg" => "2",
-        "total" => "3"
+        "total" => Decimal.new("3")
       }
 
       assert {:row, 11, row} in lines
@@ -118,14 +118,14 @@ defmodule Refract.Grid.ClassifyTest do
       assert Grid.classify(grid, small_spec()) == [
                {:other, 1, ["1", "2"]},
                {:header, 2, %{"sku" => 0, "total" => 1}},
-               {:row, 3, %{"sku" => "3", "total" => "4"}}
+               {:row, 3, %{"sku" => 3, "total" => "4"}}
              ]
     end
 
     test "rows follow the latest header" do
       grid = load!({:string, "sku,total\n1,2\ntotal,sku\n3,4\n"})
 
-      assert {:row, 4, %{"sku" => "4", "total" => "3"}} in Grid.classify(grid, small_spec())
+      assert {:row, 4, %{"sku" => 4, "total" => "3"}} in Grid.classify(grid, small_spec())
     end
 
     test "rows match locate on the messy invoice" do
