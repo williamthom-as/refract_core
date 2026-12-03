@@ -245,6 +245,13 @@ defmodule Refract.ShapeTest do
       assert message =~ "nope"
     end
 
+    test "min_matches below zero is a spec problem" do
+      map = put_in_map(minimal_map(), ["header", "min_matches"], -1)
+
+      assert {:error, {:invalid_spec, message}} = Shape.from_map(map)
+      assert message =~ "min_matches"
+    end
+
     test "no columns is a spec problem" do
       map = put_in_map(minimal_map(), ["header", "columns"], %{})
 

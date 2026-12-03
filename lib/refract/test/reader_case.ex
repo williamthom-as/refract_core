@@ -9,13 +9,15 @@ defmodule Refract.Test.ReaderCase do
         build: fn rows, dir -> MyReader.Fixture.write!(rows, dir) end
   """
 
+  alias Refract.ArgValidator
+
   defmacro __using__(opts) do
     opts = Keyword.validate!(opts, [:reader, :build, load: true])
     reader = Keyword.fetch!(opts, :reader)
     build = Keyword.fetch!(opts, :build)
     load = Keyword.fetch!(opts, :load)
 
-    validate_load(load)
+    ArgValidator.validate_boolean!(load, :load)
 
     quote do
       use ExUnit.Case, async: true
@@ -95,11 +97,5 @@ defmodule Refract.Test.ReaderCase do
         end
       end
     end
-  end
-
-  defp validate_load(load) when is_boolean(load), do: :ok
-
-  defp validate_load(load) do
-    raise ArgumentError, "load must be true or false, got: #{inspect(load)}"
   end
 end

@@ -51,9 +51,14 @@ defmodule Refract.Privacy.RedactTest do
       end
     end
 
-    test "keep_first and keep_last must be non negative integers" do
-      assert_raise ArgumentError, fn -> Redact.mask("1234", keep_last: -1) end
-      assert_raise ArgumentError, fn -> Redact.mask("1234", keep_first: 1.5) end
+    test "keep_first and keep_last must be non negative integers, the error names the one" do
+      assert_raise ArgumentError, "keep_last must be a non negative integer, got: -1", fn ->
+        Redact.mask("1234", keep_last: -1)
+      end
+
+      assert_raise ArgumentError, "keep_first must be a non negative integer, got: 1.5", fn ->
+        Redact.mask("1234", keep_first: 1.5)
+      end
     end
 
     test "unknown option raises" do

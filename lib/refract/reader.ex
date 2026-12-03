@@ -127,24 +127,14 @@ defmodule Refract.Reader do
 
   def stream(reader, source, opts) do
     {stream_opts, open_opts} = Keyword.split(opts, [:skip])
-    skip = Keyword.get(stream_opts, :skip, 0)
+    stream_opts = Keyword.validate!(stream_opts, skip: 0)
 
-    case reader.open(source, open_opts) do
-      {:ok, raw} ->
-        content = Stream.drop(raw, skip)
+    skip = Keyword.fetch!(stream_opts, :skip)
 
-        {:ok,
-         Stream.transform(content, nil, fn
-           row, nil ->
-             {[], ColumnNames.from(row)}
+    ArgValidator.validate_non_negative_integer!(skip, :skip)
 
-           row, header ->
-             {[ColumnNames.to_row(header, row)], header}
-         end)}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with {:ok, raw} <- reader.open(source, open_opts),
+         do: {:ok, raw |> Stream.drop(skip) |> Stream.transform(nil, &named_row/2)}
   end
 
   @spec locate(reader :: module(), Refract.source(), Spec.t(), keyword()) ::
@@ -256,14 +246,22 @@ defmodule Refract.Reader do
 
   def validate_readers!(readers), do: Lookup.validate!(readers)
 
+  @spec load_options() :: keyword()
+
+  def load_options, do: [max_bytes: 10_000_000, max_rows: nil]
+
   @spec load(reader :: module(), Refract.source(), keyword()) ::
           {:ok, Grid.t()} | {:error, term()}
 
   def load(reader, source, opts) do
-    {grid_opts, open_opts} = Keyword.split(opts, [:max_bytes, :max_rows])
+    {load_opts, open_opts} = Keyword.split(opts, Keyword.keys(load_options()))
+    load_opts = Keyword.validate!(load_opts, load_options())
 
-    max_bytes = Keyword.get(grid_opts, :max_bytes, 10_000_000)
-    max_rows = Keyword.get(grid_opts, :max_rows)
+    max_bytes = Keyword.fetch!(load_opts, :max_bytes)
+    max_rows = Keyword.fetch!(load_opts, :max_rows)
+
+    # validates
+    ArgValidator.validate_positive_integer!(max_bytes, :max_bytes)
 
     validate_max_rows(max_rows)
 
@@ -280,6 +278,12 @@ defmodule Refract.Reader do
     with {:ok, raw} <- reader.open(source, open_opts),
          do: parse_error_as_error(fn -> fun.(raw) end)
   end
+
+  # privs
+
+  defp named_row(row, nil), do: {[], ColumnNames.from(row)}
+
+  defp named_row(row, header), do: {[ColumnNames.to_row(header, row)], header}
 
   defp within_size({:ok, :unknown}, source, _max_bytes, nil),
     do: {:error, {:stream_not_allowed, source}}

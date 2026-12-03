@@ -8,6 +8,7 @@ defmodule Refract.Table.Spec.Header do
   import Refract.String.Utils, only: [blank?: 1, header_cell: 1, normalise: 1]
   import Refract.Table.Spec.Row, only: [is_type_rule: 1]
 
+  alias Refract.ArgValidator
   alias Refract.Table.Report
   alias Refract.Table.Spec.Row
 
@@ -28,33 +29,24 @@ defmodule Refract.Table.Spec.Header do
   def new(opts) do
     opts = Keyword.validate!(opts, [:columns, :min_matches, required: [], ignore: []])
 
-    columns =
-      case Keyword.fetch(opts, :columns) do
-        :error ->
-          raise ArgumentError, "header columns are required"
+    {names, types} =
+      opts
+      |> Keyword.fetch(:columns)
+      |> header_columns()
+      |> column_parts()
 
-        {:ok, columns} when not is_map(columns) ->
-          raise ArgumentError, "header columns must be a map"
-
-        {:ok, columns} ->
-          columns
-      end
-
-    {names, types} = column_parts(columns)
-
-    columns =
-      Map.new(names, fn {key, patterns} ->
-        {key, Enum.map(patterns, &normalise/1)}
-      end)
+    columns = Map.new(names, fn {key, patterns} -> {key, Enum.map(patterns, &normalise/1)} end)
 
     required = Keyword.fetch!(opts, :required)
-    min_matches = Keyword.get(opts, :min_matches, map_size(columns))
     ignore = Keyword.fetch!(opts, :ignore)
+    min_matches = Keyword.get(opts, :min_matches, map_size(columns))
+
+    # validates
+    ArgValidator.validate_non_negative_integer!(min_matches, :min_matches)
 
     validate_columns(columns)
     validate_min_matches(columns, min_matches)
     validate_ignore(ignore)
-
     validate_required(columns, required)
 
     %__MODULE__{
@@ -66,6 +58,16 @@ defmodule Refract.Table.Spec.Header do
       ignore: Enum.map(ignore, &normalise/1),
       types: types
     }
+  end
+
+  defp header_columns({:ok, columns}) when is_map(columns), do: columns
+
+  defp header_columns({:ok, _columns}) do
+    raise ArgumentError, "header columns must be a map"
+  end
+
+  defp header_columns(:error) do
+    raise ArgumentError, "header columns are required"
   end
 
   defp column_parts(columns) do
@@ -185,12 +187,17 @@ defmodule Refract.Table.Spec.Header do
     end
   end
 
-  defp validate_required(columns, required) do
-    Enum.each(required, fn req ->
-      if not Map.has_key?(columns, req) do
-        raise ArgumentError, "required column #{req} is not in header columns"
-      end
-    end)
+  defp validate_required(columns, required) when is_list(required),
+    do: Enum.each(required, &validate_required_column(columns, &1))
+
+  defp validate_required(_columns, required) do
+    raise ArgumentError, "required must be a list of header columns, got: #{inspect(required)}"
+  end
+
+  defp validate_required_column(columns, column) when is_map_key(columns, column), do: :ok
+
+  defp validate_required_column(_columns, column) do
+    raise ArgumentError, "required column #{column} is not in header columns"
   end
 
   defp validate_ignore(ignore) when is_list(ignore), do: Enum.each(ignore, &validate_ignored/1)

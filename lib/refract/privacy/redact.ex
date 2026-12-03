@@ -11,6 +11,8 @@ defmodule Refract.Privacy.Redact do
       ""
   """
 
+  alias Refract.ArgValidator
+
   @type mask_opt ::
           {:keep_first, non_neg_integer()}
           | {:keep_last, non_neg_integer()}
@@ -33,8 +35,9 @@ defmodule Refract.Privacy.Redact do
     keep_last = Keyword.fetch!(opts, :keep_last)
     char = Keyword.fetch!(opts, :char)
 
-    validate_keep(keep_first)
-    validate_keep(keep_last)
+    ArgValidator.validate_non_negative_integer!(keep_first, :keep_first)
+    ArgValidator.validate_non_negative_integer!(keep_last, :keep_last)
+
     validate_char(char)
 
     value
@@ -54,13 +57,6 @@ defmodule Refract.Privacy.Redact do
         String.duplicate(char, hidden) <>
         Enum.join(Enum.take(graphemes, -keep_last))
     end
-  end
-
-  defp validate_keep(keep) when is_integer(keep) and keep >= 0, do: :ok
-
-  defp validate_keep(keep) do
-    raise ArgumentError,
-          "keep_first and keep_last must be non negative integers, got: #{inspect(keep)}"
   end
 
   defp validate_char(char) do

@@ -147,6 +147,24 @@ defmodule Refract.TableTest do
         Table.spec(header: [columns: %{"id" => ["id"]}, min_matches: 2])
       end
     end
+
+    test "raises when min_matches is below zero" do
+      assert_raise ArgumentError, "min_matches must be a non negative integer, got: -1", fn ->
+        Table.spec(header: [columns: %{"id" => ["id"]}, min_matches: -1])
+      end
+    end
+
+    test "raises when min_matches is not an integer" do
+      assert_raise ArgumentError, ~s(min_matches must be a non negative integer, got: "2"), fn ->
+        Table.spec(header: [columns: %{"id" => ["id"], "sku" => ["sku"]}, min_matches: "2"])
+      end
+    end
+
+    test "raises when required is not a list" do
+      assert_raise ArgumentError, ~r/^required must be a list of header columns/, fn ->
+        Table.spec(header: [columns: %{"id" => ["id"]}, required: "id"])
+      end
+    end
   end
 
   describe "match_header/2" do
