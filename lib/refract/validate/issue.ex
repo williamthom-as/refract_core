@@ -14,6 +14,7 @@ defmodule Refract.Validate.Issue do
   """
 
   alias Refract.Table.Spec.Row
+  alias Refract.Validate.Check
   alias Refract.Validate.Rules
 
   import Refract.String.Utils, only: [text: 1]
@@ -73,26 +74,7 @@ defmodule Refract.Validate.Issue do
   @spec describe_rule(rule()) :: String.t()
 
   def describe_rule({:recognition, rule}), do: describe_rule(rule)
-  def describe_rule(:required), do: "is required"
   def describe_rule(:column_missing), do: "column is missing"
-  def describe_rule(:integer), do: "must be an integer"
-  def describe_rule(:number), do: "must be a number"
-  def describe_rule(:date), do: "must be a date"
-  def describe_rule(:datetime), do: "must be a datetime"
-  def describe_rule(:boolean), do: "must be a boolean"
-
-  def describe_rule({:number, options}) when is_list(options),
-    do: "must be a number (#{Enum.join(options, ", ")})"
-
-  def describe_rule({kind, formats}) when kind in [:date, :datetime] and is_list(formats),
-    do: "#{describe_rule(kind)} (#{Enum.join(formats, ", ")})"
-
-  def describe_rule(%Regex{} = regex), do: "must match #{inspect(regex)}"
-  def describe_rule({:min, bound}), do: "must be at least #{bound}"
-  def describe_rule({:max, bound}), do: "must be at most #{bound}"
-  def describe_rule({:above, bound}), do: "must be more than #{bound}"
-  def describe_rule({:below, bound}), do: "must be less than #{bound}"
-  def describe_rule({:in, values}), do: "must be one of #{Enum.join(values, ", ")}"
   def describe_rule(:unique), do: "must be unique"
 
   def describe_rule({:unique, columns}),
@@ -106,10 +88,7 @@ defmodule Refract.Validate.Issue do
       "#{Enum.join(columns, " and ")} unique together not checked past this point " <>
         "(more values matched than max_tracked)"
 
-  def describe_rule({module, _opts}) when is_atom(module), do: describe_rule(module)
-  def describe_rule(name) when is_atom(name), do: "fails #{name(name)}"
-
-  defp name(atom), do: atom |> inspect() |> String.trim_leading(":")
+  def describe_rule(rule), do: Check.describe(rule)
 
   defp got(value) when value in [nil, ""], do: ""
   defp got(value), do: ", got #{inspect(value)}"

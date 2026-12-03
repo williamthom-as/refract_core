@@ -1,25 +1,18 @@
 defmodule Refract.Validate.Rules do
   @moduledoc false
 
-  alias Refract.Parse.Date, as: DateParser
   alias Refract.Table.Cast
   alias Refract.Table.Spec.Row
-  alias Refract.Validate.Validator
+  alias Refract.Validate.Check
 
   import Refract.Table.Spec.Row, only: [is_type_rule: 1]
 
-  @bounds [:min, :max, :above, :below]
-
   @type rule ::
           :required
-          | :integer
-          | :number
-          | :date
-          | :datetime
+          | Row.type()
           | Regex.t()
           | {:min | :max | :above | :below, number() | Decimal.t() | Date.t()}
           | {:in, [term()]}
-          | {:date | :datetime, [DateParser.format()]}
           | {atom(), (Refract.cell() -> as_boolean(term()))}
           | module()
           | {module(), keyword()}
@@ -97,7 +90,7 @@ defmodule Refract.Validate.Rules do
 
   @spec validate_rules!([rule()]) :: :ok
 
-  def validate_rules!(rules) when is_list(rules), do: Enum.each(rules, &validate_rule/1)
+  def validate_rules!(rules) when is_list(rules), do: Enum.each(rules, &Check.validate!/1)
 
   def validate_rules!(rules) do
     raise ArgumentError, "rules must be a list, got: #{inspect(rules)}"
@@ -144,38 +137,6 @@ defmodule Refract.Validate.Rules do
 
   defp validate_column(column, _column_names) do
     raise ArgumentError, "validation rule for unknown column #{column}"
-  end
-
-  defp validate_rule(:required), do: :ok
-  defp validate_rule(rule) when is_type_rule(rule), do: Row.validate_type_rule!(rule)
-  defp validate_rule(%Regex{}), do: :ok
-  defp validate_rule({bound, n}) when bound in @bounds and is_number(n), do: :ok
-  defp validate_rule({bound, %Decimal{}}) when bound in @bounds, do: :ok
-  defp validate_rule({bound, %Date{}}) when bound in @bounds, do: :ok
-  defp validate_rule({:in, values}) when is_list(values), do: :ok
-  defp validate_rule({name, fun}) when is_atom(name) and is_function(fun, 1), do: :ok
-
-  defp validate_rule(fun) when is_function(fun) do
-    raise ArgumentError,
-          "a function rule must be named, {name, fn cell -> boolean end}, got: #{inspect(fun)}"
-  end
-
-  defp validate_rule({module, opts} = rule) when is_atom(module) and is_list(opts),
-    do: validate_validator(Validator.validator?(module), Keyword.keyword?(opts), rule)
-
-  defp validate_rule(module) when is_atom(module),
-    do: validate_validator(Validator.validator?(module), true, module)
-
-  defp validate_rule(rule) do
-    raise ArgumentError, "unknown validation rule #{inspect(rule)}"
-  end
-
-  defp validate_validator(true, true, _rule), do: :ok
-
-  defp validate_validator(_validator, _keyword, rule) do
-    raise ArgumentError,
-          "unknown validation rule #{inspect(rule)}, a module rule must implement " <>
-            "Refract.Validate.Validator and take a keyword list of options"
   end
 
   defp validate_row_rule({name, fun}) when is_atom(name) and is_function(fun, 1), do: :ok

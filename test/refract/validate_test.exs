@@ -361,6 +361,16 @@ defmodule Refract.ValidateTest do
     end
   end
 
+  describe "public api" do
+    test "grid validation goes through Grid.validate/3, its steps are not public" do
+      Code.ensure_loaded!(Validate)
+
+      refute function_exported?(Validate, :table, 3)
+      refute function_exported?(Validate, :fields, 4)
+      refute function_exported?(Validate, :document, 3)
+    end
+  end
+
   describe "Shape.from_map/1 validation" do
     test "column rules come from the map, rows stay elixir only" do
       map = %{

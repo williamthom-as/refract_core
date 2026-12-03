@@ -4,10 +4,39 @@ defmodule Refract.Validate.Check do
   alias Refract.Parse
   alias Refract.Table.Spec.Row
   alias Refract.Validate.Rules
+  alias Refract.Validate.Validator
 
   import Refract.String.Utils, only: [blank?: 1, text: 1]
   import Refract.Table.Spec.Row, only: [is_type_rule: 1]
   import Refract.Utils, only: [truthy?: 1]
+
+  @bounds [:min, :max, :above, :below]
+
+  @spec validate!(term()) :: :ok
+
+  def validate!(:required), do: :ok
+  def validate!(rule) when is_type_rule(rule), do: Row.validate_type_rule!(rule)
+  def validate!(%Regex{}), do: :ok
+  def validate!({bound, n}) when bound in @bounds and is_number(n), do: :ok
+  def validate!({bound, %Decimal{}}) when bound in @bounds, do: :ok
+  def validate!({bound, %Date{}}) when bound in @bounds, do: :ok
+  def validate!({:in, values}) when is_list(values), do: :ok
+  def validate!({name, fun}) when is_atom(name) and is_function(fun, 1), do: :ok
+
+  def validate!(fun) when is_function(fun) do
+    raise ArgumentError,
+          "a function rule must be named, {name, fn cell -> boolean end}, got: #{inspect(fun)}"
+  end
+
+  def validate!({module, opts} = rule) when is_atom(module) and is_list(opts),
+    do: validate_validator(Validator.validator?(module), Keyword.keyword?(opts), rule)
+
+  def validate!(module) when is_atom(module),
+    do: validate_validator(Validator.validator?(module), true, module)
+
+  def validate!(rule) do
+    raise ArgumentError, "unknown validation rule #{inspect(rule)}"
+  end
 
   @spec passes?(Rules.rule(), Refract.cell()) :: boolean()
 
@@ -33,8 +62,18 @@ defmodule Refract.Validate.Check do
 
   def passes?(rule, cell), do: Row.passes?(rule, cell)
 
-  defp same_value?(%Decimal{} = value, %Decimal{} = cell), do: Decimal.eq?(value, cell)
-  defp same_value?(value, cell), do: text(value) == text(cell)
+  @spec describe(Rules.rule()) :: String.t()
+
+  def describe(:required), do: "is required"
+  def describe(rule) when is_type_rule(rule), do: Row.describe(rule)
+  def describe(%Regex{} = regex), do: "must match #{inspect(regex)}"
+  def describe({:min, bound}), do: "must be at least #{bound}"
+  def describe({:max, bound}), do: "must be at most #{bound}"
+  def describe({:above, bound}), do: "must be more than #{bound}"
+  def describe({:below, bound}), do: "must be less than #{bound}"
+  def describe({:in, values}), do: "must be one of #{Enum.join(values, ", ")}"
+  def describe({name, _fun_or_opts}) when is_atom(name), do: describe(name)
+  def describe(name) when is_atom(name), do: "fails #{name(name)}"
 
   @spec holds?((term() -> as_boolean(term())), term()) :: boolean()
 
@@ -43,6 +82,19 @@ defmodule Refract.Validate.Check do
   rescue
     _error -> false
   end
+
+  defp validate_validator(true, true, _rule), do: :ok
+
+  defp validate_validator(_validator, _keyword, rule) do
+    raise ArgumentError,
+          "unknown validation rule #{inspect(rule)}, a module rule must implement " <>
+            "Refract.Validate.Validator and take a keyword list of options"
+  end
+
+  defp name(atom), do: atom |> inspect() |> String.trim_leading(":")
+
+  defp same_value?(%Decimal{} = value, %Decimal{} = cell), do: Decimal.eq?(value, cell)
+  defp same_value?(value, cell), do: text(value) == text(cell)
 
   defp number_compare(cell, bound),
     do: cell |> Parse.number(currency: true) |> compared(decimal(bound))

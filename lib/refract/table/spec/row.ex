@@ -99,6 +99,12 @@ defmodule Refract.Table.Spec.Row do
   def type_name({kind, _options}), do: Atom.to_string(kind)
   def type_name(kind), do: Atom.to_string(kind)
 
+  @spec describe(type()) :: String.t()
+
+  def describe(:integer), do: "must be an integer"
+  def describe({kind, options}), do: "#{describe(kind)} (#{Enum.join(options, ", ")})"
+  def describe(kind), do: "must be a #{type_name(kind)}"
+
   @type miss :: %{score: float(), failed: [{String.t(), rule()}]}
 
   @spec matches(t(), Refract.row()) :: :ok | {:error, miss()}

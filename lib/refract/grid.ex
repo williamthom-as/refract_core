@@ -73,16 +73,7 @@ defmodule Refract.Grid do
   @spec validate(t(), Shape.t() | module(), keyword()) ::
           {:ok, Validate.Result.t()} | {:error, {:header_not_found, Locate.header_miss()}}
 
-  def validate(%__MODULE__{height: height} = grid, shape, opts \\ []) do
-    opts = Keyword.put_new(opts, :within, height)
-
-    with {:ok, result, rows} <- grid |> rows_as_list() |> Validate.table(shape, opts) do
-      {:ok,
-       result
-       |> Validate.fields(located_fields(grid, shape), shape, opts)
-       |> Validate.document(rows, shape)}
-    end
-  end
+  def validate(%__MODULE__{} = grid, shape, opts \\ []), do: Validate.grid(grid, shape, opts)
 
   @spec fields(t(), Shape.t() | module()) :: %{String.t() => Refract.cell()}
 
