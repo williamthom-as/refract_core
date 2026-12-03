@@ -9,6 +9,8 @@ defmodule Refract.Validate.RecordTest do
   alias Refract.Validate
   alias Refract.Validate.Issue
 
+  import Refract.TestIssues, only: [describe_issue: 1]
+
   @columns %{
     "order_no" => ["order no"],
     "line_no" => ["line no"],
@@ -46,8 +48,6 @@ defmodule Refract.Validate.RecordTest do
   defp tagged(rows, opts \\ []), do: rows |> Validate.rows(lines(), opts) |> Enum.to_list()
 
   defp csv(lines), do: {:string, Enum.join(lines, "\n") <> "\n"}
-
-  defp describe_issue(fields), do: Issue.describe(struct!(Issue, fields))
 
   describe "Validate.rows/3 identify_by:" do
     test "every issue of a row carries the record it is about" do

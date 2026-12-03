@@ -6,7 +6,7 @@ defmodule Refract.Table.Spec do
   alias Refract.Table.Spec.Row
   alias Refract.Table.Spec.Stop
 
-  import Refract.Table.Spec.Row, only: [is_type_rule: 1]
+  import Refract.Table.Spec.TypeRule, only: [is_type_rule: 1]
 
   @enforce_keys [:header, :row, :stop, :max_misses]
 

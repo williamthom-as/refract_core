@@ -4,14 +4,14 @@ defmodule Refract.Classify.Folder do
   alias Refract.ArgValidator
   alias Refract.Classify.Result
   alias Refract.Classify.Score
-  alias Refract.Reader
+  alias Refract.Reader.Lookup
   alias Refract.Shape
 
   @type item :: {Path.t(), {:ok, Result.t()} | {:error, term()}}
 
   @type opt ::
           Score.opt()
-          | {:readers, [Reader.reader_entry()]}
+          | {:readers, [Lookup.reader_entry()]}
           | {:max_concurrency, pos_integer()}
 
   @spec options() :: keyword()
@@ -30,7 +30,7 @@ defmodule Refract.Classify.Folder do
     max_concurrency = Keyword.fetch!(folder_opts, :max_concurrency)
 
     Score.validate_opts!(classify_opts)
-    Reader.validate_readers!(readers)
+    Lookup.validate!(readers)
     ArgValidator.validate_positive_integer!(max_concurrency, :max_concurrency)
 
     resolved_shapes = Shape.resolve_all(shapes)
@@ -61,7 +61,7 @@ defmodule Refract.Classify.Folder do
   defp junk?(name), do: String.downcase(name) in ["thumbs.db", "desktop.ini"]
 
   defp classify_file(file, readers, shapes, opts) do
-    {file, classify_with(Reader.for_path(file, readers), file, shapes, opts)}
+    {file, classify_with(Lookup.for_path(file, readers), file, shapes, opts)}
   rescue
     error -> {file, {:error, {:crashed, error}}}
   catch

@@ -1,4 +1,4 @@
-defmodule Refract.CSVEncodingTest do
+defmodule Refract.CSV.EncodingTest do
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir

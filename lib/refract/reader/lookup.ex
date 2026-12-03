@@ -1,5 +1,12 @@
 defmodule Refract.Reader.Lookup do
-  @moduledoc false
+  @moduledoc """
+  the reader for a path, by its extension: `Refract.CSV` for csv and tsv, the readers passed in
+  (a module or `{module, opts}`) for their own extensions (a reader passed in for csv takes it
+  over). `validate!/1` checks a list of readers: each uses `Refract.Reader`, declares
+  lowercase extensions with no dot, and no two claim one extension
+
+      {:ok, {Refract.CSV, []}} = Refract.Reader.Lookup.for_path("in/bills.csv")
+  """
 
   alias Refract.Source
 
@@ -10,7 +17,7 @@ defmodule Refract.Reader.Lookup do
   @spec for_path(Path.t(), [reader_entry()]) ::
           {:ok, {module(), keyword()}} | {:error, {:unsupported, String.t()}}
 
-  def for_path(path, readers) do
+  def for_path(path, readers \\ []) do
     extension = Source.extension(path)
 
     [Refract.CSV]

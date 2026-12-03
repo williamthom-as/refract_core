@@ -8,7 +8,7 @@ defmodule Refract.Validate.IssueTest do
   alias Refract.Table
   alias Refract.Validate.Issue
 
-  defp describe_issue(fields), do: Issue.describe(struct!(Issue, fields))
+  import Refract.TestIssues, only: [describe_issue: 1]
 
   describe "where" do
     test "line and column" do

@@ -6,10 +6,7 @@ defmodule Refract.Privacy.KeyedTest do
   alias Refract.Privacy.Keyed
   alias Refract.Privacy.Keyring
 
-  @root_1 :binary.copy(<<1>>, 32)
-  @root_2 :binary.copy(<<2>>, 32)
-
-  defp keyring(opts \\ []), do: Keyring.new!(Keyword.merge([keys: %{1 => @root_1}], opts))
+  import Refract.TestKeys
 
   describe "bytes/3" do
     test "output never changes for the same key, domain and value" do
@@ -39,7 +36,7 @@ defmodule Refract.Privacy.KeyedTest do
     end
 
     test "a pinned domain keeps its bytes after a new key version" do
-      rotated = keyring(keys: %{1 => @root_1, 2 => @root_2}, pins: %{instance_id: 1})
+      rotated = keyring(keys: %{1 => root_1(), 2 => root_2()}, pins: %{instance_id: 1})
 
       assert Keyed.bytes("a", :instance_id, rotated) == Keyed.bytes("a", :instance_id, keyring())
     end

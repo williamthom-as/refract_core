@@ -3,20 +3,14 @@ defmodule Refract.Grid.ClassifyTest do
 
   @moduletag timeout: 5_000
 
-  alias Refract.CSV
   alias Refract.Grid
   alias Refract.Table
 
-  @layouts Path.expand("../../fixtures/layouts", __DIR__)
+  import Refract.TestSpecs, only: [invoice_spec: 0]
 
-  @columns %{
-    "vendor" => ["vendor", "supplier"],
-    "sku" => [names: ["sku", "product code"], type: :integer],
-    "item" => ["item", "description"],
-    "cost_per_kg" => ["cost/kg", "unit price"],
-    "kg" => ["kg", "qty"],
-    "total" => [names: ["line total", "amount"], type: :number]
-  }
+  import Refract.TestGrids, only: [load!: 1]
+
+  @layouts Path.expand("../../fixtures/layouts", __DIR__)
 
   @positions %{
     "vendor" => 1,
@@ -28,21 +22,6 @@ defmodule Refract.Grid.ClassifyTest do
   }
 
   defp layout(name), do: Path.join(@layouts, name)
-
-  defp load!(source) do
-    {:ok, grid} = CSV.load(source)
-
-    grid
-  end
-
-  defp invoice_spec do
-    Table.spec(
-      header: [columns: @columns, required: ["sku", "total"], min_matches: 4],
-      row: [match: %{"sku" => :typed, "total" => :typed}],
-      stop: [:blank, {:contains, ~r/invoice total/i}],
-      max_misses: 1
-    )
-  end
 
   defp small_spec do
     Table.spec(

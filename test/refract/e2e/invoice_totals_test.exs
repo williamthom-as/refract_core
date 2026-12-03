@@ -9,7 +9,7 @@ defmodule Refract.E2E.InvoiceTotalsTest do
   alias Refract.Classify.Result
   alias Refract.CSV
   alias Refract.Parse
-  alias Refract.Reader
+  alias Refract.Reader.Lookup
   alias Refract.Shape
   alias Refract.Table
 
@@ -60,7 +60,7 @@ defmodule Refract.E2E.InvoiceTotalsTest do
   end
 
   defp decide({path, {:ok, %Result{verdict: :match} = result}}) do
-    {:ok, {reader, reader_opts}} = Reader.for_path(path)
+    {:ok, {reader, reader_opts}} = Lookup.for_path(path)
     {:ok, validation} = reader.validate(path, result.shape, reader_opts)
 
     {Path.basename(path), outcome(validation)}

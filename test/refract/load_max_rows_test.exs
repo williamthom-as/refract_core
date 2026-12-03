@@ -133,5 +133,32 @@ defmodule Refract.LoadMaxRowsTest do
 
       assert {:ok, %{"first_sku" => "A-100"}} = CSV.fields(stream(), shape, max_rows: 10)
     end
+
+    test "a streamed shape takes the load caps and ignores them" do
+      shape =
+        Shape.new(
+          name: "lines",
+          spec: Table.spec(header: [columns: %{"sku" => ["sku"], "qty" => ["qty"]}])
+        )
+
+      assert {:ok, %Refract.Validate.Result{valid: true, rows: 2}} =
+               CSV.validate(stream(), shape, max_rows: 1, max_bytes: 1)
+    end
+
+    test "a streamed shape still checks the load caps" do
+      shape =
+        Shape.new(
+          name: "lines",
+          spec: Table.spec(header: [columns: %{"sku" => ["sku"], "qty" => ["qty"]}])
+        )
+
+      assert_raise ArgumentError, ~r/^max_bytes must be a positive integer/, fn ->
+        CSV.validate(stream(), shape, max_bytes: "big")
+      end
+
+      assert_raise ArgumentError, ~r/^max_rows must be a positive integer/, fn ->
+        CSV.validate(stream(), shape, max_rows: 0)
+      end
+    end
   end
 end

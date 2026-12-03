@@ -52,8 +52,6 @@ defmodule Refract.Reader do
 
   @optional_callbacks facts: 2, extensions: 0, indexing: 0
 
-  alias Refract.Reader.Lookup
-
   import Refract.Utils, only: [exports?: 3]
 
   alias Refract.ArgValidator
@@ -202,22 +200,21 @@ defmodule Refract.Reader do
 
     shape
     |> Shape.resolve()
-    |> validate_with(reader, source, validate_opts, read_opts)
+    |> validate_with(reader, source, validate_opts, load_opts!(read_opts))
   end
 
   defp validate_with(
-         %Refract.Shape{fields: fields, validation: %Rules{document: document}} = shape,
+         %Shape{fields: fields, validation: %Rules{document: document}} = shape,
          reader,
          source,
          validate_opts,
-         open_opts
+         {_load_opts, open_opts}
        )
-       when map_size(fields) == 0 and document == [] do
-    read(reader, source, open_opts, &Validate.source(&1, shape, validate_opts))
-  end
+       when map_size(fields) == 0 and document == [],
+       do: read(reader, source, open_opts, &Validate.source(&1, shape, validate_opts))
 
-  defp validate_with(shape, reader, source, validate_opts, load_opts) do
-    with {:ok, grid} <- load(reader, source, load_opts),
+  defp validate_with(shape, reader, source, validate_opts, {load_opts, open_opts}) do
+    with {:ok, grid} <- load(reader, source, load_opts ++ open_opts),
          do: Grid.validate(grid, shape, validate_opts)
   end
 
@@ -235,17 +232,6 @@ defmodule Refract.Reader do
   defp indexing(true, reader), do: reader.indexing()
   defp indexing(false, _reader), do: :lines
 
-  @type reader_entry :: Lookup.reader_entry()
-
-  @spec for_path(Path.t(), [reader_entry()]) ::
-          {:ok, {module(), keyword()}} | {:error, {:unsupported, String.t()}}
-
-  def for_path(path, readers \\ []), do: Lookup.for_path(path, readers)
-
-  @spec validate_readers!(term()) :: :ok
-
-  def validate_readers!(readers), do: Lookup.validate!(readers)
-
   @spec load_options() :: keyword()
 
   def load_options, do: [max_bytes: 10_000_000, max_rows: nil]
@@ -254,16 +240,9 @@ defmodule Refract.Reader do
           {:ok, Grid.t()} | {:error, term()}
 
   def load(reader, source, opts) do
-    {load_opts, open_opts} = Keyword.split(opts, Keyword.keys(load_options()))
-    load_opts = Keyword.validate!(load_opts, load_options())
-
+    {load_opts, open_opts} = load_opts!(opts)
     max_bytes = Keyword.fetch!(load_opts, :max_bytes)
     max_rows = Keyword.fetch!(load_opts, :max_rows)
-
-    # validates
-    ArgValidator.validate_positive_integer!(max_bytes, :max_bytes)
-
-    validate_max_rows(max_rows)
 
     with :ok <- source |> Source.size() |> within_size(source, max_bytes, max_rows),
          do: read(reader, source, open_opts, &grid(&1, max_rows))
@@ -308,6 +287,16 @@ defmodule Refract.Reader do
 
   defp capped_grid({lines, []}, _max_rows), do: {:ok, Grid.new(lines)}
   defp capped_grid({_lines, _over}, max_rows), do: {:error, {:max_rows_exceeded, max_rows}}
+
+  defp load_opts!(opts) do
+    {load_opts, open_opts} = Keyword.split(opts, Keyword.keys(load_options()))
+    load_opts = Keyword.validate!(load_opts, load_options())
+
+    ArgValidator.validate_positive_integer!(Keyword.fetch!(load_opts, :max_bytes), :max_bytes)
+    validate_max_rows(Keyword.fetch!(load_opts, :max_rows))
+
+    {load_opts, open_opts}
+  end
 
   defp validate_max_rows(nil), do: :ok
 

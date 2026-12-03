@@ -8,6 +8,8 @@ defmodule Refract.Grid.ValidateTest do
   alias Refract.Shape
   alias Refract.Table
 
+  import Refract.TestGrids, only: [load!: 1]
+
   defp invoice do
     Shape.new(
       name: "invoice",
@@ -45,12 +47,6 @@ defmodule Refract.Grid.ValidateTest do
   D-400,x,n/a
   B-200,4,396.00
   """
-
-  defp load!(source) do
-    {:ok, grid} = CSV.load(source)
-
-    grid
-  end
 
   describe "validate/3" do
     test "issues name the line in the grid" do

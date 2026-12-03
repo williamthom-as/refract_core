@@ -8,7 +8,7 @@ defmodule Refract.E2E.ClassifyThenValidateTest do
   alias Refract.Classify
   alias Refract.Classify.Result
   alias Refract.Parse
-  alias Refract.Reader
+  alias Refract.Reader.Lookup
   alias Refract.Shape
   alias Refract.Table
 
@@ -69,7 +69,7 @@ defmodule Refract.E2E.ClassifyThenValidateTest do
     do: File.write!(Path.join(dir, name), Enum.join(lines, "\n") <> "\n")
 
   defp decide({path, {:ok, %Result{verdict: :match} = result}}) do
-    {:ok, {reader, reader_opts}} = Reader.for_path(path)
+    {:ok, {reader, reader_opts}} = Lookup.for_path(path)
     {:ok, validation} = reader.validate(path, result.shape, reader_opts)
 
     {Path.basename(path), result.shape.name, outcome(validation)}

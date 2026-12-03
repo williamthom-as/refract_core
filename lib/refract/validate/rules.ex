@@ -5,7 +5,7 @@ defmodule Refract.Validate.Rules do
   alias Refract.Table.Spec.Row
   alias Refract.Validate.Check
 
-  import Refract.Table.Spec.Row, only: [is_type_rule: 1]
+  import Refract.Table.Spec.TypeRule, only: [is_type_rule: 1]
 
   @type rule ::
           :required

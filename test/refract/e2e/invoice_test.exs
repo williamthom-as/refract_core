@@ -4,11 +4,12 @@ defmodule Refract.E2E.InvoiceTest do
   @moduletag :e2e
   @moduletag timeout: 5_000
 
-  alias Refract.CSV
   alias Refract.Golden
   alias Refract.Grid
   alias Refract.Rows
   alias Refract.Table
+
+  import Refract.TestGrids, only: [load!: 1]
 
   @golden Golden.path("invoice", "input.csv")
   @messy Path.expand("../../fixtures/layouts/messy_invoice.csv", __DIR__)
@@ -69,12 +70,6 @@ defmodule Refract.E2E.InvoiceTest do
       "total_cost" => "5"
     }
   ]
-
-  defp load!(path) do
-    {:ok, grid} = CSV.load(path)
-
-    grid
-  end
 
   defp golden_spec do
     columns =

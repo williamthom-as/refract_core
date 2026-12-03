@@ -17,7 +17,7 @@ defmodule Refract.WriterTest do
     def extension, do: "txt"
   end
 
-  describe "for_path/2" do
+  describe "Writer.Lookup.for_path/2" do
     defmodule OtherCsvWriter do
       use Refract.Writer
 
@@ -32,21 +32,28 @@ defmodule Refract.WriterTest do
     end
 
     test "csv goes to the csv writer, in any case" do
-      assert Refract.Writer.for_path("out/bills.csv") == {:ok, Refract.CSV}
-      assert Refract.Writer.for_path("BILLS.CSV") == {:ok, Refract.CSV}
+      assert Refract.Writer.Lookup.for_path("out/bills.csv") == {:ok, Refract.CSV}
+      assert Refract.Writer.Lookup.for_path("BILLS.CSV") == {:ok, Refract.CSV}
     end
 
     test "a writer passed in takes its own extension" do
-      assert Refract.Writer.for_path("out.txt", [StubWriter]) == {:ok, StubWriter}
+      assert Refract.Writer.Lookup.for_path("out.txt", [StubWriter]) == {:ok, StubWriter}
     end
 
     test "a writer passed in for csv takes it over" do
-      assert Refract.Writer.for_path("out.csv", [OtherCsvWriter]) == {:ok, OtherCsvWriter}
+      assert Refract.Writer.Lookup.for_path("out.csv", [OtherCsvWriter]) == {:ok, OtherCsvWriter}
     end
 
     test "an extension no writer takes" do
-      assert Refract.Writer.for_path("notes.md") == {:error, {:unsupported, "md"}}
-      assert Refract.Writer.for_path("out") == {:error, {:unsupported, ""}}
+      assert Refract.Writer.Lookup.for_path("notes.md") == {:error, {:unsupported, "md"}}
+      assert Refract.Writer.Lookup.for_path("out") == {:error, {:unsupported, ""}}
+    end
+
+    test "the lookup is not on Refract.Writer, so writers do not reach Refract.CSV" do
+      Code.ensure_loaded!(Refract.Writer)
+
+      refute function_exported?(Refract.Writer, :for_path, 1)
+      refute function_exported?(Refract.Writer, :for_path, 2)
     end
   end
 

@@ -6,16 +6,9 @@ defmodule Refract.CSV.LocateTest do
   alias Refract.CSV
   alias Refract.Table
 
-  @layouts Path.expand("../../fixtures/layouts", __DIR__)
+  import Refract.TestSpecs, only: [invoice_columns: 0, invoice_spec: 0, invoice_spec: 1]
 
-  @columns %{
-    "vendor" => ["vendor", "supplier"],
-    "sku" => [names: ["sku", "product code"], type: :integer],
-    "item" => ["item", "description"],
-    "cost_per_kg" => ["cost/kg", "unit price"],
-    "kg" => ["kg", "qty"],
-    "total" => [names: ["line total", "amount"], type: :number]
-  }
+  @layouts Path.expand("../../fixtures/layouts", __DIR__)
 
   @rows [
     %{
@@ -54,17 +47,6 @@ defmodule Refract.CSV.LocateTest do
   }
 
   defp layout(name), do: Path.join(@layouts, name)
-
-  defp invoice_spec(opts \\ []) do
-    defaults = [
-      header: [columns: @columns, required: ["sku", "total"], min_matches: 4],
-      row: [match: %{"sku" => :typed, "total" => :typed}],
-      stop: [:blank, {:contains, ~r/invoice total/i}],
-      max_misses: 1
-    ]
-
-    Table.spec(Keyword.merge(defaults, opts))
-  end
 
   describe "locate/3" do
     test "finds a shifted header and streams the rows under it" do
@@ -138,7 +120,10 @@ defmodule Refract.CSV.LocateTest do
     end
 
     test "every spec column is on every row, nil when the file lacks it" do
-      spec = invoice_spec(header: [columns: @columns, required: ["sku", "total"], min_matches: 3])
+      spec =
+        invoice_spec(
+          header: [columns: invoice_columns(), required: ["sku", "total"], min_matches: 3]
+        )
 
       assert {:ok, table} = CSV.locate({:string, "SKU,Item,Line Total\n1,apple,3\n"}, spec)
 

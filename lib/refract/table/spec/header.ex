@@ -6,7 +6,7 @@ defmodule Refract.Table.Spec.Header do
   defstruct [:columns, :required, :min_matches, :lookup, :regexes, ignore: [], types: %{}]
 
   import Refract.String.Utils, only: [blank?: 1, header_cell: 1, normalise: 1]
-  import Refract.Table.Spec.Row, only: [is_type_rule: 1]
+  import Refract.Table.Spec.TypeRule, only: [is_type_rule: 1]
 
   alias Refract.ArgValidator
   alias Refract.Table.Report

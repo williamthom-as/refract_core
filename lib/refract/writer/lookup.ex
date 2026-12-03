@@ -1,11 +1,16 @@
 defmodule Refract.Writer.Lookup do
-  @moduledoc false
+  @moduledoc """
+  the writer for a path, by its extension: `Refract.CSV` for csv, the writers passed in for
+  their own extensions (a writer passed in for csv takes it over)
+
+      {:ok, Refract.CSV} = Refract.Writer.Lookup.for_path("out/bills.csv")
+  """
 
   alias Refract.Source
 
   @spec for_path(Path.t(), [module()]) :: {:ok, module()} | {:error, {:unsupported, String.t()}}
 
-  def for_path(path, writers) do
+  def for_path(path, writers \\ []) do
     extension = Source.extension(path)
 
     [Refract.CSV | writers]

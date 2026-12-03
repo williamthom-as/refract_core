@@ -4,9 +4,10 @@ defmodule Refract.Validate.CheckTest do
   @moduletag timeout: 5_000
 
   alias Refract.Table.Spec.Row
+  alias Refract.Table.Spec.TypeRule
   alias Refract.Validate.Check
 
-  require Refract.Table.Spec.Row
+  require Refract.Table.Spec.TypeRule
 
   defmodule Even do
     @behaviour Refract.Validate.Validator
@@ -60,7 +61,7 @@ defmodule Refract.Validate.CheckTest do
     end
 
     test "a type rule describes itself through Row" do
-      for {rule, text} <- rules(), Row.is_type_rule(rule) do
+      for {rule, text} <- rules(), TypeRule.is_type_rule(rule) do
         assert Row.describe(rule) == text
       end
     end

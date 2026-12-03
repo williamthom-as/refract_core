@@ -2,6 +2,7 @@ defmodule Refract.Table.Spec.Row do
   @moduledoc false
 
   import Refract.String.Utils, only: [text: 1]
+  import Refract.Table.Spec.TypeRule, only: [is_type_rule: 1]
   import Refract.Utils, only: [truthy?: 1]
 
   alias Refract.ArgValidator
@@ -26,11 +27,6 @@ defmodule Refract.Table.Spec.Row do
           type()
           | Regex.t()
           | {atom(), (Refract.cell() -> as_boolean(term()))}
-
-  defguard is_type_rule(rule)
-           when rule in [:integer, :number, :date, :datetime, :boolean] or
-                  (is_tuple(rule) and tuple_size(rule) == 2 and
-                     elem(rule, 0) in [:date, :datetime, :number] and is_list(elem(rule, 1)))
 
   @type rules :: %{String.t() => rule()}
 

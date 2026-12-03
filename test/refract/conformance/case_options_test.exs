@@ -3,24 +3,21 @@ defmodule Refract.Conformance.CaseOptionsTest do
 
   @moduletag timeout: 5_000
 
-  require Refract.Test.EngineCase
-  require Refract.Test.WriterCase
+  defp expand_using(macro_module, opts) do
+    env = %{__ENV__ | requires: [macro_module | __ENV__.requires]}
+
+    Macro.expand_once(quote(do: unquote(macro_module).__using__(unquote(opts))), env)
+  end
 
   test "WriterCase refuses an unknown option" do
     assert_raise ArgumentError, ~r/unknown keys \[:raed\]/, fn ->
-      Macro.expand_once(
-        quote(do: Refract.Test.WriterCase.__using__(writer: Writer, read: nil, raed: nil)),
-        __ENV__
-      )
+      expand_using(Refract.Test.WriterCase, writer: Writer, read: nil, raed: nil)
     end
   end
 
   test "EngineCase refuses an unknown option" do
     assert_raise ArgumentError, ~r/unknown keys \[:engnie\]/, fn ->
-      Macro.expand_once(
-        quote(do: Refract.Test.EngineCase.__using__(engine: Engine, engnie: Engine)),
-        __ENV__
-      )
+      expand_using(Refract.Test.EngineCase, engine: Engine, engnie: Engine)
     end
   end
 end
