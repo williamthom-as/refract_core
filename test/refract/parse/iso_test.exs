@@ -1,4 +1,4 @@
-defmodule Refract.ParseIsoTest do
+defmodule Refract.Parse.IsoTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 

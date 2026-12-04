@@ -6,7 +6,7 @@ defmodule Refract.Validate.Result do
 
   alias Refract.Validate.Issue
 
-  import Refract.String.Utils, only: [text: 1]
+  import Refract.Cell, only: [text: 1]
 
   defstruct valid: true, rows: 0, issues: [], fields: %{}
 

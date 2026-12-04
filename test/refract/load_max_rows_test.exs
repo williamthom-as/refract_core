@@ -92,6 +92,22 @@ defmodule Refract.LoadMaxRowsTest do
     end
   end
 
+  describe "load/2 max_bytes:" do
+    test "max_bytes is checked", %{tmp_dir: dir} do
+      path = csv_file!(dir)
+
+      for max_bytes <- ["big", 0, -5, 1.5] do
+        assert_raise ArgumentError, ~r/max_bytes must be a positive integer/, fn ->
+          CSV.load(path, max_bytes: max_bytes)
+        end
+      end
+    end
+
+    test "load_options lists load's options with their defaults" do
+      assert Refract.Reader.load_options() == [max_bytes: 10_000_000, max_rows: nil]
+    end
+  end
+
   describe "through validate and fields" do
     test "document rules validate a source struct with a cap" do
       assert {:ok, %Refract.Validate.Result{valid: true, rows: 2}} =
@@ -116,6 +132,33 @@ defmodule Refract.LoadMaxRowsTest do
         )
 
       assert {:ok, %{"first_sku" => "A-100"}} = CSV.fields(stream(), shape, max_rows: 10)
+    end
+
+    test "a streamed shape takes the load caps and ignores them" do
+      shape =
+        Shape.new(
+          name: "lines",
+          spec: Table.spec(header: [columns: %{"sku" => ["sku"], "qty" => ["qty"]}])
+        )
+
+      assert {:ok, %Refract.Validate.Result{valid: true, rows: 2}} =
+               CSV.validate(stream(), shape, max_rows: 1, max_bytes: 1)
+    end
+
+    test "a streamed shape still checks the load caps" do
+      shape =
+        Shape.new(
+          name: "lines",
+          spec: Table.spec(header: [columns: %{"sku" => ["sku"], "qty" => ["qty"]}])
+        )
+
+      assert_raise ArgumentError, ~r/^max_bytes must be a positive integer/, fn ->
+        CSV.validate(stream(), shape, max_bytes: "big")
+      end
+
+      assert_raise ArgumentError, ~r/^max_rows must be a positive integer/, fn ->
+        CSV.validate(stream(), shape, max_rows: 0)
+      end
     end
   end
 end

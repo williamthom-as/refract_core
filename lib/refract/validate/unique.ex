@@ -1,11 +1,11 @@
 defmodule Refract.Validate.Unique do
   @moduledoc false
 
-  import Refract.String.Utils, only: [blank?: 1]
-
   alias Refract.Validate.CrossRow.Ctx
   alias Refract.Validate.Issue
   alias Refract.Validate.Seen
+
+  import Refract.Cell, only: [blank?: 1]
 
   @enforce_keys [:columns, :seen]
 
@@ -42,9 +42,12 @@ defmodule Refract.Validate.Unique do
     |> handle_put(unique, cells, ctx)
   end
 
-  defp seen_key([cell]), do: cell
+  defp seen_key([cell]), do: comparable(cell)
 
-  defp seen_key(cells), do: List.to_tuple(cells)
+  defp seen_key(cells), do: cells |> Enum.map(&comparable/1) |> List.to_tuple()
+
+  defp comparable(%Decimal{} = cell), do: Decimal.normalize(cell)
+  defp comparable(cell), do: cell
 
   defp handle_put({:new, seen}, unique, _cells, _ctx), do: {[], %{unique | seen: seen}}
 

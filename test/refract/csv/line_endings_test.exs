@@ -1,4 +1,4 @@
-defmodule Refract.CSVLineEndingsTest do
+defmodule Refract.CSV.LineEndingsTest do
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir

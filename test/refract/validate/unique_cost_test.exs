@@ -17,14 +17,19 @@ defmodule Refract.Validate.UniqueCostTest do
   defp shape(columns) do
     Shape.new(
       name: "accounts",
-      spec: Table.spec(header: [columns: %{"account" => ["account"], "qty" => ["qty"]}]),
+      spec:
+        Table.spec(
+          header: [
+            columns: %{"account" => ["account"], "qty" => [names: ["qty"], type: :integer]}
+          ]
+        ),
       validation: [columns: columns]
     )
   end
 
-  defp plain, do: shape(%{"account" => [:required], "qty" => [:integer]})
+  defp plain, do: shape(%{"account" => [:required]})
 
-  defp unique, do: shape(%{"account" => [:required, :unique], "qty" => [:integer]})
+  defp unique, do: shape(%{"account" => [:required, :unique]})
 
   defp rows, do: [%{"account" => "A-1", "qty" => "1"}, %{"account" => "A-1", "qty" => "2"}]
 

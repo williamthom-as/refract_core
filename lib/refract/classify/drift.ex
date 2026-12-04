@@ -26,7 +26,7 @@ defmodule Refract.Classify.Drift do
     missing = for {column, %Report.Column{passed: false}} <- columns, do: column
 
     others =
-      for {column, %Report.Column{others: [_ | _] = others}} <- columns,
+      for {column, %Report.Column{others: [_other | _rest] = others}} <- columns,
           into: %{},
           do: {column, others}
 

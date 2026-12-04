@@ -3,12 +3,16 @@ header:
   columns:
     account: [lineitem/usageaccountid, usage account id]
     service: [lineitem/productcode, service]
-    usage_start: [lineitem/usagestartdate, usage start date]
-    cost: [lineitem/unblendedcost, unblended cost]
+    usage_start:
+      names: [lineitem/usagestartdate, usage start date]
+      type: datetime
+    cost:
+      names: [lineitem/unblendedcost, unblended cost]
+      type: number
   required: [account, cost]
 row:
   match:
     account: /^\d{12}$/
-    usage_start: datetime
-    cost: number
+    usage_start: typed
+    cost: typed
 stop: [blank]

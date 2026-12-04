@@ -18,8 +18,10 @@ defmodule Refract.AuditTest do
       markers: [content: ~r/acme pty ltd/i],
       spec:
         Table.spec(
-          header: [columns: %{"sku" => ["sku"], "line_total" => ["line total"]}],
-          row: [match: %{"line_total" => :number}],
+          header: [
+            columns: %{"sku" => ["sku"], "line_total" => [names: ["line total"], type: :number]}
+          ],
+          row: [match: %{"line_total" => :typed}],
           stop: [:blank]
         ),
       validation: [
@@ -172,13 +174,13 @@ defmodule Refract.AuditTest do
           spec:
             Table.spec(
               header: [columns: %{"sku" => ["sku"], "line_total" => ["line total"]}],
-              row: [match: %{"line_total" => :number}]
+              row: [match: %{"line_total" => ~r/^\d/}]
             )
         )
 
       {:ok, validation} = CSV.validate(path, shape)
 
-      assert %{issues: [%{column: "line_total", rule: "{:recognition, :number}"}]} =
+      assert %{issues: [%{column: "line_total", rule: "{:recognition, ~r/^\\d/}"}]} =
                Validate.Result.to_map(validation)
     end
 

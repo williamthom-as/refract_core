@@ -1,6 +1,8 @@
 defmodule Refract.Table.ColumnNamesTest do
   use ExUnit.Case, async: true
 
+  @moduletag timeout: 5_000
+
   alias Refract.Table.ColumnNames
 
   describe "from/1" do

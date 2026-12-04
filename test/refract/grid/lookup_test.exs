@@ -6,15 +6,12 @@ defmodule Refract.Grid.LookupTest do
   alias Refract.CSV
   alias Refract.Grid
 
+  import Refract.TestGrids, only: [load!: 1]
+
   @invoice Path.expand("../../fixtures/layouts/messy_invoice.csv", __DIR__)
 
   defp invoice do
     {:ok, grid} = CSV.load(@invoice)
-    grid
-  end
-
-  defp load!(source) do
-    {:ok, grid} = CSV.load(source)
     grid
   end
 

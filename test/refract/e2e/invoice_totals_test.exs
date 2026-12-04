@@ -9,7 +9,7 @@ defmodule Refract.E2E.InvoiceTotalsTest do
   alias Refract.Classify.Result
   alias Refract.CSV
   alias Refract.Parse
-  alias Refract.Reader
+  alias Refract.Reader.Lookup
   alias Refract.Shape
   alias Refract.Table
 
@@ -20,9 +20,13 @@ defmodule Refract.E2E.InvoiceTotalsTest do
       spec:
         Table.spec(
           header: [
-            columns: %{"sku" => ["sku"], "qty" => ["qty"], "line_total" => ["line total"]}
+            columns: %{
+              "sku" => ["sku"],
+              "qty" => [names: ["qty"], type: :number],
+              "line_total" => [names: ["line total"], type: :number]
+            }
           ],
-          row: [match: %{"qty" => :number, "line_total" => :number}],
+          row: [match: %{"qty" => :typed, "line_total" => :typed}],
           stop: [:blank]
         ),
       validation: [
@@ -31,7 +35,7 @@ defmodule Refract.E2E.InvoiceTotalsTest do
       ],
       fields: %{
         "invoice_no" => [label: "invoice no", rules: [:required, ~r/^INV-\d+$/]],
-        "total" => [label: "total", rules: [:required, :number]]
+        "total" => [label: "total", type: :number, rules: [:required]]
       }
     )
   end
@@ -56,7 +60,7 @@ defmodule Refract.E2E.InvoiceTotalsTest do
   end
 
   defp decide({path, {:ok, %Result{verdict: :match} = result}}) do
-    {:ok, {reader, reader_opts}} = Reader.for_path(path)
+    {:ok, {reader, reader_opts}} = Lookup.for_path(path)
     {:ok, validation} = reader.validate(path, result.shape, reader_opts)
 
     {Path.basename(path), outcome(validation)}

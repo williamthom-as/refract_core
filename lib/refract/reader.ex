@@ -38,6 +38,25 @@ defmodule Refract.Reader do
       end
   """
 
+  alias Refract.ArgValidator
+  alias Refract.Classify
+  alias Refract.Classify.Score
+  alias Refract.Classify.SourceFacts
+  alias Refract.Errors.ParseError
+  alias Refract.Grid
+  alias Refract.Profile
+  alias Refract.Profile.Count
+  alias Refract.Shape
+  alias Refract.Source
+  alias Refract.Table
+  alias Refract.Table.ColumnNames
+  alias Refract.Table.Locate
+  alias Refract.Table.Spec
+  alias Refract.Validate
+  alias Refract.Validate.Rules
+
+  import Refract.Utils, only: [exports?: 3]
+
   @callback open(source :: Refract.source(), opts :: keyword()) ::
               {:ok, Enumerable.t()} | {:error, term()}
 
@@ -51,27 +70,6 @@ defmodule Refract.Reader do
   @callback indexing() :: :lines | :records
 
   @optional_callbacks facts: 2, extensions: 0, indexing: 0
-
-  alias Refract.Reader.Lookup
-
-  import Refract.Utils, only: [exports?: 3]
-
-  alias Refract.ArgValidator
-  alias Refract.Classify
-  alias Refract.Classify.Facts
-  alias Refract.Classify.Score
-  alias Refract.Errors.ParseError
-  alias Refract.Grid
-  alias Refract.Profile
-  alias Refract.Profile.Count
-  alias Refract.Shape
-  alias Refract.Source
-  alias Refract.Table
-  alias Refract.Table.ColumnNames
-  alias Refract.Table.Locate
-  alias Refract.Table.Spec
-  alias Refract.Validate
-  alias Refract.Validate.Rules
 
   defmacro __using__(_opts) do
     quote do
@@ -127,24 +125,14 @@ defmodule Refract.Reader do
 
   def stream(reader, source, opts) do
     {stream_opts, open_opts} = Keyword.split(opts, [:skip])
-    skip = Keyword.get(stream_opts, :skip, 0)
+    stream_opts = Keyword.validate!(stream_opts, skip: 0)
 
-    case reader.open(source, open_opts) do
-      {:ok, raw} ->
-        content = Stream.drop(raw, skip)
+    skip = Keyword.fetch!(stream_opts, :skip)
 
-        {:ok,
-         Stream.transform(content, nil, fn
-           row, nil ->
-             {[], ColumnNames.from(row)}
+    ArgValidator.validate_non_negative_integer!(skip, :skip)
 
-           row, header ->
-             {[ColumnNames.to_row(header, row)], header}
-         end)}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with {:ok, raw} <- reader.open(source, open_opts),
+         do: {:ok, raw |> Stream.drop(skip) |> Stream.transform(nil, &named_row/2)}
   end
 
   @spec locate(reader :: module(), Refract.source(), Spec.t(), keyword()) ::
@@ -174,7 +162,7 @@ defmodule Refract.Reader do
       result =
         raw
         |> Classify.lines(shapes, classify_opts)
-        |> Facts.Source.add(reader, source, open_opts)
+        |> SourceFacts.add(reader, source, open_opts)
 
       {:ok, %{result | reader: {reader, open_opts}}}
     end)
@@ -212,22 +200,21 @@ defmodule Refract.Reader do
 
     shape
     |> Shape.resolve()
-    |> validate_with(reader, source, validate_opts, read_opts)
+    |> validate_with(reader, source, validate_opts, load_opts!(read_opts))
   end
 
   defp validate_with(
-         %Refract.Shape{fields: fields, validation: %Rules{document: document}} = shape,
+         %Shape{fields: fields, validation: %Rules{document: document}} = shape,
          reader,
          source,
          validate_opts,
-         open_opts
+         {_load_opts, open_opts}
        )
-       when map_size(fields) == 0 and document == [] do
-    read(reader, source, open_opts, &Validate.source(&1, shape, validate_opts))
-  end
+       when map_size(fields) == 0 and document == [],
+       do: read(reader, source, open_opts, &Validate.source(&1, shape, validate_opts))
 
-  defp validate_with(shape, reader, source, validate_opts, load_opts) do
-    with {:ok, grid} <- load(reader, source, load_opts),
+  defp validate_with(shape, reader, source, validate_opts, {load_opts, open_opts}) do
+    with {:ok, grid} <- load(reader, source, load_opts ++ open_opts),
          do: Grid.validate(grid, shape, validate_opts)
   end
 
@@ -245,27 +232,17 @@ defmodule Refract.Reader do
   defp indexing(true, reader), do: reader.indexing()
   defp indexing(false, _reader), do: :lines
 
-  @type reader_entry :: Lookup.reader_entry()
+  @spec load_options() :: keyword()
 
-  @spec for_path(Path.t(), [reader_entry()]) ::
-          {:ok, {module(), keyword()}} | {:error, {:unsupported, String.t()}}
-
-  def for_path(path, readers \\ []), do: Lookup.for_path(path, readers)
-
-  @spec validate_readers!(term()) :: :ok
-
-  def validate_readers!(readers), do: Lookup.validate!(readers)
+  def load_options, do: [max_bytes: 10_000_000, max_rows: nil]
 
   @spec load(reader :: module(), Refract.source(), keyword()) ::
           {:ok, Grid.t()} | {:error, term()}
 
   def load(reader, source, opts) do
-    {grid_opts, open_opts} = Keyword.split(opts, [:max_bytes, :max_rows])
-
-    max_bytes = Keyword.get(grid_opts, :max_bytes, 10_000_000)
-    max_rows = Keyword.get(grid_opts, :max_rows)
-
-    validate_max_rows(max_rows)
+    {load_opts, open_opts} = load_opts!(opts)
+    max_bytes = Keyword.fetch!(load_opts, :max_bytes)
+    max_rows = Keyword.fetch!(load_opts, :max_rows)
 
     with :ok <- source |> Source.size() |> within_size(source, max_bytes, max_rows),
          do: read(reader, source, open_opts, &grid(&1, max_rows))
@@ -280,6 +257,12 @@ defmodule Refract.Reader do
     with {:ok, raw} <- reader.open(source, open_opts),
          do: parse_error_as_error(fn -> fun.(raw) end)
   end
+
+  # privs
+
+  defp named_row(row, nil), do: {[], ColumnNames.from(row)}
+
+  defp named_row(row, header), do: {[ColumnNames.to_row(header, row)], header}
 
   defp within_size({:ok, :unknown}, source, _max_bytes, nil),
     do: {:error, {:stream_not_allowed, source}}
@@ -304,6 +287,16 @@ defmodule Refract.Reader do
 
   defp capped_grid({lines, []}, _max_rows), do: {:ok, Grid.new(lines)}
   defp capped_grid({_lines, _over}, max_rows), do: {:error, {:max_rows_exceeded, max_rows}}
+
+  defp load_opts!(opts) do
+    {load_opts, open_opts} = Keyword.split(opts, Keyword.keys(load_options()))
+    load_opts = Keyword.validate!(load_opts, load_options())
+
+    ArgValidator.validate_positive_integer!(Keyword.fetch!(load_opts, :max_bytes), :max_bytes)
+    validate_max_rows(Keyword.fetch!(load_opts, :max_rows))
+
+    {load_opts, open_opts}
+  end
 
   defp validate_max_rows(nil), do: :ok
 

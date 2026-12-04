@@ -4,7 +4,13 @@ defmodule Refract.Grid.Lookup do
   alias Refract.Grid
   alias Refract.Table.ColumnNames
 
-  import Refract.String.Utils, only: [blank?: 1, normalise: 1]
+  import Refract.Cell, only: [blank?: 1, normalise: 1]
+
+  @type label :: String.t() | Regex.t()
+
+  @type value_opt :: {:label, label()} | {:take, :right | :below}
+
+  @type block_opt :: {:after, label()} | {:until, :blank}
 
   @spec table(Grid.t(), keyword()) :: [Refract.row()]
 
@@ -46,10 +52,6 @@ defmodule Refract.Grid.Lookup do
     area(rows, start, finish)
   end
 
-  @type label :: String.t() | Regex.t()
-
-  @type value_opt :: {:label, label()} | {:take, :right | :below}
-
   @spec value(Grid.t(), [value_opt()]) :: Refract.cell()
 
   def value(grid, opts), do: grid |> value_line(opts) |> elem(0)
@@ -69,8 +71,6 @@ defmodule Refract.Grid.Lookup do
     |> find_label(normalise(label))
     |> labelled(grid, take)
   end
-
-  @type block_opt :: {:after, label()} | {:until, :blank}
 
   @spec block(Grid.t(), [block_opt()]) :: [Refract.cell()] | nil
 
@@ -94,7 +94,21 @@ defmodule Refract.Grid.Lookup do
     end
   end
 
-  # privates
+  @spec validate_label!(term()) :: :ok
+
+  def validate_label!(label) when is_binary(label) or is_struct(label, Regex), do: :ok
+
+  def validate_label!(label) do
+    raise ArgumentError, "label must be a string or regex, got: #{inspect(label)}"
+  end
+
+  @spec validate_take!(term()) :: :ok
+
+  def validate_take!(take) when take in [:right, :below], do: :ok
+
+  def validate_take!(take) do
+    raise ArgumentError, "take must be :right or :below, got: #{inspect(take)}"
+  end
 
   defp labelled(nil, _grid, _take), do: {nil, nil}
 
@@ -134,7 +148,7 @@ defmodule Refract.Grid.Lookup do
          {x2, y2} = finish when x1 <= x2 and y1 <= y2 <- parse_ref(to) do
       {start, finish}
     else
-      _ -> invalid_range(range)
+      _other -> invalid_range(range)
     end
   end
 
@@ -152,43 +166,22 @@ defmodule Refract.Grid.Lookup do
     column(rest, col * 26 + (letter - ?A + 1), ref)
   end
 
-  defp column(<<digit, _::binary>> = digits, col, ref) when col > 0 and digit in ?1..?9 do
+  defp column(<<digit, _rest::binary>> = digits, col, ref) when col > 0 and digit in ?1..?9 do
     case Integer.parse(digits) do
       {row, ""} -> {col - 1, row - 1}
-      _ -> invalid_ref(ref)
+      _other -> invalid_ref(ref)
     end
   end
 
-  defp column(<<_::binary>>, _col, ref), do: invalid_ref(ref)
+  defp column(<<_other::binary>>, _col, ref), do: invalid_ref(ref)
 
-  defp invalid_range(range),
-    do:
-      raise(
-        ArgumentError,
-        "invalid range #{inspect(range)}, expected top left to bottom right like \"A4:G10\""
-      )
-
-  defp invalid_ref(ref),
-    do:
-      raise(
-        ArgumentError,
-        "invalid cell ref #{inspect(ref)}, expected a column and row like \"B4\""
-      )
-
-  @spec validate_label!(term()) :: :ok
-
-  def validate_label!(label) when is_binary(label) or is_struct(label, Regex), do: :ok
-
-  def validate_label!(label) do
-    raise ArgumentError, "label must be a string or regex, got: #{inspect(label)}"
+  defp invalid_range(range) do
+    raise ArgumentError,
+          "invalid range #{inspect(range)}, expected top left to bottom right like \"A4:G10\""
   end
 
-  @spec validate_take!(term()) :: :ok
-
-  def validate_take!(take) when take in [:right, :below], do: :ok
-
-  def validate_take!(take) do
-    raise ArgumentError, "take must be :right or :below, got: #{inspect(take)}"
+  defp invalid_ref(ref) do
+    raise ArgumentError, "invalid cell ref #{inspect(ref)}, expected a column and row like \"B4\""
   end
 
   defp validate_until(:blank), do: :ok

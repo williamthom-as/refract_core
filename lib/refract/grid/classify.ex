@@ -81,7 +81,7 @@ defmodule Refract.Grid.Classify do
   end
 
   defp judge_header({:error, _miss}, row, line, positions, spec) do
-    mapped_row = Table.ordered_row(row, positions)
+    mapped_row = row |> Table.ordered_row(positions) |> Table.typed_row(spec.header.types)
 
     spec
     |> Table.match_row(mapped_row)

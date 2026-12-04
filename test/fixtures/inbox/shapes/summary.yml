@@ -1,10 +1,14 @@
 name: summary
 header:
   columns:
-    sku: [sku]
-    total: [total, line total]
+    sku:
+      names: [sku]
+      type: integer
+    total:
+      names: [total, line total]
+      type: number
 row:
   match:
-    sku: integer
-    total: number
+    sku: typed
+    total: typed
 stop: [blank]

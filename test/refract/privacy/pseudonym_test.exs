@@ -3,13 +3,9 @@ defmodule Refract.Privacy.PseudonymTest do
 
   @moduletag timeout: 5_000
 
-  alias Refract.Privacy.Keyring
   alias Refract.Privacy.Pseudonym
 
-  @root_1 :binary.copy(<<1>>, 32)
-  @root_2 :binary.copy(<<2>>, 32)
-
-  defp keyring(opts \\ []), do: Keyring.new!(Keyword.merge([keys: %{1 => @root_1}], opts))
+  import Refract.TestKeys
 
   describe "apply/4" do
     test "output never changes for the same key, domain and value" do
@@ -32,7 +28,7 @@ defmodule Refract.Privacy.PseudonymTest do
     end
 
     test "adding a key version leaves a pinned domain unchanged" do
-      rotated = keyring(keys: %{1 => @root_1, 2 => @root_2}, pins: %{instance_id: 1})
+      rotated = keyring(keys: %{1 => root_1(), 2 => root_2()}, pins: %{instance_id: 1})
 
       assert Pseudonym.apply("1234567890", :instance_id, rotated) == {:ok, "5256797815"}
 

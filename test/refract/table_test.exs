@@ -46,11 +46,35 @@ defmodule Refract.TableTest do
   }
 
   defp row_spec(row_opts) do
+    {columns, row_opts} = typed(@columns, row_opts)
+
     Table.spec(
-      header: [columns: @columns, required: ["sku", "total"], min_matches: 4],
+      header: [columns: columns, required: ["sku", "total"], min_matches: 4],
       row: row_opts
     )
   end
+
+  defp typed(columns, row_opts) do
+    match = Keyword.get(row_opts, :match, %{})
+
+    {columns, match} =
+      Enum.reduce(match, {columns, match}, fn {column, rule}, {columns, match} ->
+        typed_rule(type?(rule) and Map.has_key?(columns, column), column, rule, columns, match)
+      end)
+
+    {columns, Keyword.put(row_opts, :match, match)}
+  end
+
+  defp typed_rule(true, column, type, columns, match),
+    do:
+      {Map.put(columns, column, names: columns[column], type: type),
+       Map.put(match, column, :typed)}
+
+  defp typed_rule(false, _column, _rule, columns, match), do: {columns, match}
+
+  defp type?(rule) when rule in [:integer, :number, :date, :datetime, :boolean], do: true
+  defp type?({kind, opts}) when kind in [:date, :datetime, :number] and is_list(opts), do: true
+  defp type?(_rule), do: false
 
   @total_line ["", "", "", "", "", "", "Invoice Total", "9.5"]
   @blank_line ["", "", " ", "", "", "", "", ""]
@@ -61,7 +85,8 @@ defmodule Refract.TableTest do
   end
 
   defp passes?(rule, value) do
-    spec = Table.spec(header: [columns: %{"v" => ["v"]}], row: [match: %{"v" => rule}])
+    {columns, row_opts} = typed(%{"v" => ["v"]}, match: %{"v" => rule})
+    spec = Table.spec(header: [columns: columns], row: row_opts)
 
     Table.match_row(spec, %{"v" => value}) == :ok
   end
@@ -120,6 +145,24 @@ defmodule Refract.TableTest do
     test "raises when min_matches is more than the header columns" do
       assert_raise ArgumentError, fn ->
         Table.spec(header: [columns: %{"id" => ["id"]}, min_matches: 2])
+      end
+    end
+
+    test "raises when min_matches is below zero" do
+      assert_raise ArgumentError, "min_matches must be a non negative integer, got: -1", fn ->
+        Table.spec(header: [columns: %{"id" => ["id"]}, min_matches: -1])
+      end
+    end
+
+    test "raises when min_matches is not an integer" do
+      assert_raise ArgumentError, ~s(min_matches must be a non negative integer, got: "2"), fn ->
+        Table.spec(header: [columns: %{"id" => ["id"], "sku" => ["sku"]}, min_matches: "2"])
+      end
+    end
+
+    test "raises when required is not a list" do
+      assert_raise ArgumentError, ~r/^required must be a list of header columns/, fn ->
+        Table.spec(header: [columns: %{"id" => ["id"]}, required: "id"])
       end
     end
   end
@@ -473,7 +516,7 @@ defmodule Refract.TableTest do
     end
 
     test "raises when a rule names a column not in the header" do
-      assert_raise ArgumentError, fn -> row_spec(match: %{"colour" => :integer}) end
+      assert_raise ArgumentError, ~r/colour/, fn -> row_spec(match: %{"colour" => ~r/x/}) end
     end
 
     test "raises on an unknown rule" do
@@ -499,11 +542,15 @@ defmodule Refract.TableTest do
     defp optional_spec do
       Table.spec(
         header: [
-          columns: %{"sku" => ["sku"], "total" => ["total"], "shipped_on" => ["shipped on"]},
+          columns: %{
+            "sku" => ["sku"],
+            "total" => [names: ["total"], type: :number],
+            "shipped_on" => [names: ["shipped on"], type: :date]
+          },
           required: ["sku", "total"],
           min_matches: 2
         ],
-        row: [match: %{"total" => :number, "shipped_on" => :date}]
+        row: [match: %{"total" => :typed, "shipped_on" => :typed}]
       )
     end
 
@@ -513,8 +560,8 @@ defmodule Refract.TableTest do
       assert {:ok, table} = Table.locate(lines, optional_spec(), on_miss: :skip)
 
       assert Enum.to_list(table.rows) == [
-               %{"sku" => "A-100", "total" => "3.50", "shipped_on" => nil},
-               %{"sku" => "B-200", "total" => "4.25", "shipped_on" => nil}
+               %{"sku" => "A-100", "total" => Decimal.new("3.50"), "shipped_on" => nil},
+               %{"sku" => "B-200", "total" => Decimal.new("4.25"), "shipped_on" => nil}
              ]
     end
 

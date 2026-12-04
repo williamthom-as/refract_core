@@ -1,4 +1,4 @@
-defmodule Refract.ValidatorTest do
+defmodule Refract.Validate.ValidatorTest do
   use ExUnit.Case, async: true
 
   @moduletag timeout: 10_000
@@ -18,7 +18,7 @@ defmodule Refract.ValidatorTest do
 
   @registry %{"abn" => ABN, "prefix" => Prefix}
 
-  @shape_files Path.expand("../fixtures/shape_files", __DIR__)
+  @shape_files Path.expand("../../fixtures/shape_files", __DIR__)
 
   defp shape_file(name), do: Path.join(@shape_files, name)
 

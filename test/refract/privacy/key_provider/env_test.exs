@@ -5,8 +5,7 @@ defmodule Refract.Privacy.KeyProvider.EnvTest do
 
   alias Refract.Privacy.KeyProvider.Env
 
-  @root_1 :binary.copy(<<1>>, 32)
-  @root_2 :binary.copy(<<2>>, 32)
+  import Refract.TestKeys, only: [root_1: 0, root_2: 0]
 
   defp prefix, do: "REFRACT_TEST_KEY_#{System.unique_integer([:positive])}"
 
@@ -17,19 +16,19 @@ defmodule Refract.Privacy.KeyProvider.EnvTest do
 
   test "reads numbered variables as versions" do
     prefix = prefix()
-    put("#{prefix}_1", Base.encode64(@root_1))
-    put("#{prefix}_2", Base.encode64(@root_2))
+    put("#{prefix}_1", Base.encode64(root_1()))
+    put("#{prefix}_2", Base.encode64(root_2()))
 
-    assert Env.fetch(prefix: prefix) == {:ok, %{1 => @root_1, 2 => @root_2}}
+    assert Env.fetch(prefix: prefix) == {:ok, %{1 => root_1(), 2 => root_2()}}
   end
 
   test "ignores variables that only share the start of the prefix" do
     prefix = prefix()
-    put("#{prefix}_1", Base.encode64(@root_1))
-    put("#{prefix}_OTHER_2", Base.encode64(@root_2))
-    put("#{prefix}X_3", Base.encode64(@root_2))
+    put("#{prefix}_1", Base.encode64(root_1()))
+    put("#{prefix}_OTHER_2", Base.encode64(root_2()))
+    put("#{prefix}X_3", Base.encode64(root_2()))
 
-    assert Env.fetch(prefix: prefix) == {:ok, %{1 => @root_1}}
+    assert Env.fetch(prefix: prefix) == {:ok, %{1 => root_1()}}
   end
 
   test "no variables is an error" do

@@ -18,7 +18,7 @@ defmodule Refract.Preview do
   @spec print(Enumerable.t(), [print_opt()]) :: :ok
 
   def print(rows, opts \\ []) do
-    opts = Keyword.validate!(opts, [:title, :header, limit: 10])
+    opts = Keyword.validate!(opts, title: nil, header: nil, limit: 10)
     limit = Keyword.fetch!(opts, :limit)
 
     ArgValidator.validate_positive_integer!(limit, :limit)
@@ -26,9 +26,9 @@ defmodule Refract.Preview do
     candidate_rows = Enum.take(rows, limit + 1)
     selected_rows = Enum.take(candidate_rows, limit)
 
-    if title = Keyword.get(opts, :title), do: IO.puts(title)
+    if title = Keyword.fetch!(opts, :title), do: IO.puts(title)
 
-    print_table(selected_rows, Keyword.get(opts, :header))
+    print_table(selected_rows, Keyword.fetch!(opts, :header))
 
     if length(candidate_rows) > limit do
       IO.puts("first #{limit} rows shown, more not shown")
@@ -39,7 +39,7 @@ defmodule Refract.Preview do
 
   defp print_table([], _header), do: IO.puts("no rows")
 
-  defp print_table([first | _] = rows, header) do
+  defp print_table([first | _rest] = rows, header) do
     header = header || first |> Map.keys() |> Enum.sort()
 
     lines = Enum.map(rows, fn row -> Enum.map(header, &cell(Map.fetch!(row, &1))) end)

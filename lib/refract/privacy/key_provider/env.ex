@@ -27,7 +27,7 @@ defmodule Refract.Privacy.KeyProvider.Env do
 
     case keys do
       [] -> {:error, {:no_keys, prefix}}
-      _ -> decode(keys, %{})
+      _other -> decode(keys, %{})
     end
   end
 

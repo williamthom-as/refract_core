@@ -39,9 +39,9 @@ defmodule Refract.FieldsTest do
   defp default_fields do
     %{
       "invoice_no" => [label: "invoice no", rules: [:required, ~r/^INV-\d+$/]],
-      "issued_on" => [label: "invoice date", take: :below, rules: [:required, :date]],
+      "issued_on" => [label: "invoice date", take: :below, type: :date, rules: [:required]],
       "supplier" => [at: "B5"],
-      "total_due" => [label: ~r/^total due$/i, rules: [:required, :number]]
+      "total_due" => [label: ~r/^total due$/i, type: :number, rules: [:required]]
     }
   end
 
@@ -90,9 +90,9 @@ defmodule Refract.FieldsTest do
     test "reads every field by its label or cell" do
       assert Grid.fields(grid!(), invoice()) == %{
                "invoice_no" => "INV-1002",
-               "issued_on" => "2026-10-05",
+               "issued_on" => ~D[2026-10-05],
                "supplier" => "Acme Pty Ltd",
-               "total_due" => "25.00"
+               "total_due" => Decimal.new("25.00")
              }
     end
 
@@ -120,8 +120,10 @@ defmodule Refract.FieldsTest do
 
   describe "reader fields/3" do
     test "loads the file and reads its fields" do
-      assert {:ok, %{"invoice_no" => "INV-1002", "total_due" => "25.00"}} =
+      assert {:ok, %{"invoice_no" => "INV-1002", "total_due" => total_due}} =
                CSV.fields({:string, @form}, invoice())
+
+      assert total_due == Decimal.new("25.00")
     end
 
     test "a source that cannot be read is an error" do
@@ -143,7 +145,7 @@ defmodule Refract.FieldsTest do
         "header" => %{"columns" => %{"sku" => ["sku"]}},
         "fields" => %{
           "invoice_no" => %{"label" => "invoice no", "rules" => ["required", "/^INV-\\d+$/"]},
-          "issued_on" => %{"label" => "invoice date", "take" => "below", "rules" => ["date"]},
+          "issued_on" => %{"label" => "invoice date", "take" => "below", "type" => "date"},
           "supplier" => %{"at" => "B5"}
         }
       }
@@ -212,7 +214,7 @@ defmodule Refract.FieldsTest do
 
       assert result.valid
       assert result.fields["invoice_no"] == "INV-1002"
-      assert result.fields["issued_on"] == "2026-10-05"
+      assert result.fields["issued_on"] == ~D[2026-10-05]
     end
 
     test "a missing label fails :required with no line, and passes without it" do

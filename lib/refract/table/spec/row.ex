@@ -1,33 +1,40 @@
 defmodule Refract.Table.Spec.Row do
   @moduledoc false
 
-  import Refract.String.Utils, only: [text: 1]
-  import Refract.Utils, only: [truthy?: 1]
-
   alias Refract.ArgValidator
   alias Refract.Parse
   alias Refract.Parse.Date, as: DateParser
   alias Refract.Table.Report
 
+  import Refract.Cell, only: [text: 1]
+  import Refract.Table.Spec.TypeRule, only: [is_type_rule: 1]
+  import Refract.Utils, only: [truthy?: 1]
+
   @enforce_keys [:match, :min_score]
 
   defstruct [:match, :min_score]
 
-  @type rule ::
+  @type type ::
           :integer
           | :number
+          | {:number, [:currency]}
           | :date
           | :datetime
           | {:date | :datetime, [DateParser.format()]}
+          | :boolean
+
+  @type rule ::
+          type()
           | Regex.t()
           | {atom(), (Refract.cell() -> as_boolean(term()))}
 
-  defguard is_type_rule(rule)
-           when rule in [:integer, :number, :date, :datetime] or
-                  (is_tuple(rule) and tuple_size(rule) == 2 and
-                     elem(rule, 0) in [:date, :datetime] and is_list(elem(rule, 1)))
-
   @type rules :: %{String.t() => rule()}
+
+  @type miss :: %{score: float(), failed: [{String.t(), rule()}]}
+
+  @type report_opt :: {:values, boolean()}
+
+  @type report :: Report.Line.t()
 
   @type t :: %__MODULE__{
           match: rules(),
@@ -54,14 +61,16 @@ defmodule Refract.Table.Spec.Row do
   defp validate_rules(rules) when is_map(rules) do
     Enum.each(rules, fn {column, rule} ->
       if not is_binary(column) do
-        raise ArgumentError, "column names must be strings"
+        raise ArgumentError, "match column names must be strings, got: #{inspect(column)}"
       end
 
       validate_rule(column, rule)
     end)
   end
 
-  defp validate_rules(_), do: raise(ArgumentError, "match rules must be a map")
+  defp validate_rules(rules) do
+    raise ArgumentError, "match rules must be a map, got: #{inspect(rules)}"
+  end
 
   defp validate_rule(_column, rule) when is_type_rule(rule), do: validate_type_rule!(rule)
   defp validate_rule(_column, %Regex{}), do: :ok
@@ -79,10 +88,26 @@ defmodule Refract.Table.Spec.Row do
 
   @spec validate_type_rule!(term()) :: :ok
 
+  def validate_type_rule!({:number, options}), do: validate_number_options(options)
   def validate_type_rule!({_kind, formats}), do: DateParser.validate_formats!(formats)
   def validate_type_rule!(_rule), do: :ok
 
-  @type miss :: %{score: float(), failed: [{String.t(), rule()}]}
+  defp validate_number_options([:currency]), do: :ok
+
+  defp validate_number_options(options) do
+    raise ArgumentError, "number options must be [:currency], got: #{inspect(options)}"
+  end
+
+  @spec type_name(type()) :: String.t()
+
+  def type_name({kind, _options}), do: Atom.to_string(kind)
+  def type_name(kind), do: Atom.to_string(kind)
+
+  @spec describe(type()) :: String.t()
+
+  def describe(:integer), do: "must be an integer"
+  def describe({kind, options}), do: "#{describe(kind)} (#{Enum.join(options, ", ")})"
+  def describe(kind), do: "must be a #{type_name(kind)}"
 
   @spec matches(t(), Refract.row()) :: :ok | {:error, miss()}
 
@@ -104,11 +129,16 @@ defmodule Refract.Table.Spec.Row do
 
   @spec passes?(rule(), Refract.cell()) :: boolean()
 
-  def passes?(_, nil), do: false
+  def passes?(_rule, nil), do: false
 
   def passes?(:integer, value), do: match?({:ok, _}, Parse.integer(value))
 
   def passes?(:number, value), do: match?({:ok, _}, Parse.number(value))
+
+  def passes?({:number, [:currency]}, value),
+    do: match?({:ok, _}, Parse.number(value, currency: true))
+
+  def passes?(:boolean, value), do: match?({:ok, _}, Parse.boolean(value))
 
   def passes?(:date, value), do: match?({:ok, _}, Parse.date(value))
 
@@ -124,11 +154,7 @@ defmodule Refract.Table.Spec.Row do
 
   def passes?({_name, fun}, value) when is_function(fun, 1), do: truthy?(fun.(value))
 
-  def passes?(_, _), do: false
-
-  @type report_opt :: {:values, boolean()}
-
-  @type report :: Report.Line.t()
+  def passes?(_rule, _value), do: false
 
   @spec report(t(), Refract.row(), [report_opt()]) :: report()
 

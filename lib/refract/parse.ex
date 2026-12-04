@@ -38,7 +38,7 @@ defmodule Refract.Parse do
   alias Refract.ArgValidator
   alias Refract.Parse.Date, as: DateParser
 
-  import Refract.String.Utils, only: [normalise: 1]
+  import Refract.Cell, only: [normalise: 1]
 
   @type locale :: :en | :de
 
@@ -117,7 +117,7 @@ defmodule Refract.Parse do
       {decimal, ""} ->
         {:ok, decimal}
 
-      _ ->
+      _partial ->
         {:error, {:not_a_number, value}}
     end
   end
@@ -126,7 +126,10 @@ defmodule Refract.Parse do
 
   defp separators(:en), do: %{decimal: ".", thousands: ","}
   defp separators(:de), do: %{decimal: ",", thousands: "."}
-  defp separators(locale), do: raise(ArgumentError, "unknown locale: #{inspect(locale)}")
+
+  defp separators(locale) do
+    raise ArgumentError, "locale must be :en or :de, got: #{inspect(locale)}"
+  end
 
   # date
 
@@ -170,7 +173,7 @@ defmodule Refract.Parse do
     case normalised_value do
       normalised_value when normalised_value in ["true", "1", "yes", "y"] -> {:ok, true}
       normalised_value when normalised_value in ["false", "0", "no", "n"] -> {:ok, false}
-      _ -> {:error, {:not_a_boolean, value}}
+      _other -> {:error, {:not_a_boolean, value}}
     end
   end
 
@@ -199,7 +202,7 @@ defmodule Refract.Parse do
 
     case Integer.parse(normalised_value) do
       {int, ""} -> {:ok, int}
-      _ -> {:error, {:not_an_integer, value}}
+      _other -> {:error, {:not_an_integer, value}}
     end
   end
 

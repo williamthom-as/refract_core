@@ -99,7 +99,7 @@ defmodule Refract.Parse.Date do
   defp iso(_value, _formats, _rule), do: nil
 
   defp iso_shape(
-         <<_::binary-size(4), ?-, _::binary-size(2), ?-, _::binary-size(2)>> = string,
+         <<_year::binary-size(4), ?-, _month::binary-size(2), ?-, _day::binary-size(2)>> = string,
          :optional
        ) do
     case Date.from_iso8601(string) do
@@ -110,7 +110,7 @@ defmodule Refract.Parse.Date do
 
   defp iso_shape(<<date_time::binary-size(19), ?Z>>, rule), do: iso_shape(date_time, rule)
 
-  defp iso_shape(<<_::binary-size(10), separator, _::binary-size(8)>> = string, _rule)
+  defp iso_shape(<<_date::binary-size(10), separator, _time::binary-size(8)>> = string, _rule)
        when separator in [?T, ?\s] do
     case NaiveDateTime.from_iso8601(string) do
       {:ok, naive} -> {:ok, NaiveDateTime.to_date(naive), NaiveDateTime.to_time(naive), 0}
@@ -253,7 +253,7 @@ defmodule Refract.Parse.Date do
   defp parse_integer(string) do
     case Integer.parse(string) do
       {integer, ""} -> {:ok, integer}
-      _ -> :error
+      _other -> :error
     end
   end
 end

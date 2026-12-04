@@ -18,12 +18,11 @@ defmodule Refract.Rows do
       |> Refract.Rows.reject_blank()
   """
 
-  import Refract.Utils, only: [truthy?: 1]
-
   alias Refract.ArgValidator
-  alias Refract.String.Utils
-
+  alias Refract.Cell
   alias Refract.Rows.Ctx
+
+  import Refract.Utils, only: [truthy?: 1]
 
   @spec update(
           Enumerable.t(),
@@ -45,7 +44,7 @@ defmodule Refract.Rows do
       Enum.reduce(columns, row, fn col, acc ->
         value = Map.fetch!(row, col)
 
-        if skip_blank and Utils.blank?(value) do
+        if skip_blank and Cell.blank?(value) do
           acc
         else
           ctx = Ctx.new(row, col)
@@ -146,7 +145,7 @@ defmodule Refract.Rows do
   @spec blank?(Refract.row()) :: boolean()
 
   def blank?(row) do
-    Enum.all?(row, fn {_col, value} -> Utils.blank?(value) end)
+    Enum.all?(row, fn {_col, value} -> Cell.blank?(value) end)
   end
 
   @spec blank?(Refract.row(), String.t() | [String.t()]) :: boolean()
@@ -154,7 +153,7 @@ defmodule Refract.Rows do
   def blank?(row, column) do
     column
     |> List.wrap()
-    |> Enum.all?(fn col -> row |> Map.fetch!(col) |> Utils.blank?() end)
+    |> Enum.all?(fn col -> row |> Map.fetch!(col) |> Cell.blank?() end)
   end
 
   @spec reject_blank(Enumerable.t()) :: Enumerable.t()
@@ -240,12 +239,12 @@ defmodule Refract.Rows do
 
     rows
     |> Stream.chunk_by(&Map.fetch!(&1, by))
-    |> Stream.map(fn [first | _] = lines ->
+    |> Stream.map(fn [first | _rest] = lines ->
       id = Map.fetch!(first, by)
 
       lines
       |> into.()
-      |> validate_grouped(id)
+      |> validate_folded(id)
       |> Map.put(by, id)
     end)
   end
@@ -262,7 +261,7 @@ defmodule Refract.Rows do
 
     fold(rows,
       by: by,
-      into: fn [first | _] = lines ->
+      into: fn [first | _rest] = lines ->
         id = Map.fetch!(first, by)
         values = Enum.reduce(lines, %{}, &insert_pivot_value(&1, &2, id, key, value, columns))
 
@@ -324,14 +323,12 @@ defmodule Refract.Rows do
   defp validate_into(fun),
     do: raise(ArgumentError, "into must be a function of the lines, got: #{inspect(fun)}")
 
-  defp validate_grouped(row, _id) when is_map(row), do: row
+  defp validate_folded(row, _id) when is_map(row), do: row
 
-  defp validate_grouped(other, id),
-    do:
-      raise(
-        ArgumentError,
-        "into must return a row map for id #{inspect(id)}, got: #{inspect(other)}"
-      )
+  defp validate_folded(other, id) do
+    raise ArgumentError,
+          "into must return a row map for id #{inspect(id)}, got: #{inspect(other)}"
+  end
 
   defp insert_pivot_value(line, values, id, key, value, columns) do
     col = Map.fetch!(line, key)
@@ -354,8 +351,9 @@ defmodule Refract.Rows do
 
   defp validate_fun(fun) when is_function(fun, 1) or is_function(fun, 2), do: :ok
 
-  defp validate_fun(fun),
-    do: raise(ArgumentError, "function #{inspect(fun)} must accept 1 or 2 arguments")
+  defp validate_fun(fun) do
+    raise ArgumentError, "function must take 1 or 2 arguments, got: #{inspect(fun)}"
+  end
 
   defp run_chunk(chunk, fun) do
     {:ok, chunk |> fun.() |> Enum.to_list()}
@@ -368,7 +366,7 @@ defmodule Refract.Rows do
 
   defp group_columns(column) when is_binary(column), do: [column]
 
-  defp group_columns([_ | _] = columns) do
+  defp group_columns([_column | _rest] = columns) do
     if Enum.all?(columns, &is_binary/1), do: columns, else: invalid_group_columns(columns)
   end
 
@@ -393,7 +391,7 @@ defmodule Refract.Rows do
     |> add_occurrence(groups, values, occurrence(row, position, keep_rows), position)
   end
 
-  defp group_skipped?(values, :skip), do: Enum.any?(values, &Utils.blank?/1)
+  defp group_skipped?(values, :skip), do: Enum.any?(values, &Cell.blank?/1)
   defp group_skipped?(_values, :keep), do: false
 
   defp add_occurrence(true, groups, _values, _occurrence, _position), do: groups

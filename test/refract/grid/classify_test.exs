@@ -3,20 +3,14 @@ defmodule Refract.Grid.ClassifyTest do
 
   @moduletag timeout: 5_000
 
-  alias Refract.CSV
   alias Refract.Grid
   alias Refract.Table
 
-  @layouts Path.expand("../../fixtures/layouts", __DIR__)
+  import Refract.TestSpecs, only: [invoice_spec: 0]
 
-  @columns %{
-    "vendor" => ["vendor", "supplier"],
-    "sku" => ["sku", "product code"],
-    "item" => ["item", "description"],
-    "cost_per_kg" => ["cost/kg", "unit price"],
-    "kg" => ["kg", "qty"],
-    "total" => ["line total", "amount"]
-  }
+  import Refract.TestGrids, only: [load!: 1]
+
+  @layouts Path.expand("../../fixtures/layouts", __DIR__)
 
   @positions %{
     "vendor" => 1,
@@ -29,25 +23,10 @@ defmodule Refract.Grid.ClassifyTest do
 
   defp layout(name), do: Path.join(@layouts, name)
 
-  defp load!(source) do
-    {:ok, grid} = CSV.load(source)
-
-    grid
-  end
-
-  defp invoice_spec do
-    Table.spec(
-      header: [columns: @columns, required: ["sku", "total"], min_matches: 4],
-      row: [match: %{"sku" => :integer, "total" => :number}],
-      stop: [:blank, {:contains, ~r/invoice total/i}],
-      max_misses: 1
-    )
-  end
-
   defp small_spec do
     Table.spec(
-      header: [columns: %{"sku" => ["sku"], "total" => ["total"]}],
-      row: [match: %{"sku" => :integer}]
+      header: [columns: %{"sku" => [names: ["sku"], type: :integer], "total" => ["total"]}],
+      row: [match: %{"sku" => :typed}]
     )
   end
 
@@ -81,11 +60,11 @@ defmodule Refract.Grid.ClassifyTest do
 
       row = %{
         "vendor" => "ABC123",
-        "sku" => "78632478",
+        "sku" => 78_632_478,
         "item" => "apple",
         "cost_per_kg" => "1.5",
         "kg" => "2",
-        "total" => "3"
+        "total" => Decimal.new("3")
       }
 
       assert {:row, 11, row} in lines
@@ -118,14 +97,14 @@ defmodule Refract.Grid.ClassifyTest do
       assert Grid.classify(grid, small_spec()) == [
                {:other, 1, ["1", "2"]},
                {:header, 2, %{"sku" => 0, "total" => 1}},
-               {:row, 3, %{"sku" => "3", "total" => "4"}}
+               {:row, 3, %{"sku" => 3, "total" => "4"}}
              ]
     end
 
     test "rows follow the latest header" do
       grid = load!({:string, "sku,total\n1,2\ntotal,sku\n3,4\n"})
 
-      assert {:row, 4, %{"sku" => "4", "total" => "3"}} in Grid.classify(grid, small_spec())
+      assert {:row, 4, %{"sku" => 4, "total" => "3"}} in Grid.classify(grid, small_spec())
     end
 
     test "rows match locate on the messy invoice" do

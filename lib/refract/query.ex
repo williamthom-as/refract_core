@@ -11,7 +11,7 @@ defmodule Refract.Query do
   alias Refract.Query.Result
   alias Refract.Table
 
-  import Refract.String.Utils, only: [text: 1]
+  import Refract.Cell, only: [text: 1]
   import Refract.Utils, only: [exports?: 3]
 
   @enforce_keys [:engine, :state]
@@ -30,7 +30,7 @@ defmodule Refract.Query do
 
   @spec open([open_opt()]) :: {:ok, t()} | {:error, term()}
 
-  def open(opts \\ []) do
+  def open(opts) do
     {opts, engine_opts} = Keyword.split(opts, [:engine])
     engine = Keyword.fetch!(opts, :engine)
 
@@ -43,7 +43,7 @@ defmodule Refract.Query do
 
   @spec open!([open_opt()]) :: t()
 
-  def open!(opts \\ []) do
+  def open!(opts) do
     case open(opts) do
       {:ok, query} -> query
       {:error, reason} -> raise ArgumentError, "cannot open query capability: #{inspect(reason)}"
@@ -86,8 +86,7 @@ defmodule Refract.Query do
     with {:ok, entries} <- File.ls(dir) do
       entries
       |> Enum.sort()
-      |> Enum.reject(&String.starts_with?(&1, "_"))
-      |> Enum.filter(&holds_format?(Path.join(dir, &1), format))
+      |> Enum.filter(&view_folder?(&1, dir, format))
       |> Enum.reduce_while({:ok, []}, &add_view(&1, &2, query, dir, opts))
       |> in_order()
     end
@@ -101,6 +100,9 @@ defmodule Refract.Query do
 
     opts
   end
+
+  defp view_folder?("_" <> _rest, _dir, _format), do: false
+  defp view_folder?(entry, dir, format), do: holds_format?(Path.join(dir, entry), format)
 
   defp holds_format?(path, format) do
     case File.ls(path) do
@@ -212,7 +214,7 @@ defmodule Refract.Query do
     raise ArgumentError, "format must be a string, got: #{inspect(format)}"
   end
 
-  defp validate_columns([_ | _] = columns) do
+  defp validate_columns([_column | _rest] = columns) do
     if not Enum.all?(columns, &is_binary/1) do
       raise ArgumentError, "columns must be strings, got: #{inspect(columns)}"
     end

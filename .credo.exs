@@ -209,7 +209,10 @@
           {ExSlop.Check.Refactor.PreferEnumSlice, []},
           {ExSlop.Check.Refactor.ListFold, []},
           {ExSlop.Check.Refactor.ListLast, []},
-          {ExSlop.Check.Refactor.LengthInGuard, []}
+          {ExSlop.Check.Refactor.LengthInGuard, []},
+          {Credo.Check.Readability.StrictModuleLayout,
+           order: ~w/shortdoc moduledoc behaviour use alias import require/a},
+          {Credo.Check.Consistency.UnusedVariableNames, force: :meaningful}
         ],
         disabled: [
           #
@@ -221,7 +224,6 @@
           #   and be sure to use `mix credo --strict` to see low priority checks)
           #
           {Credo.Check.Consistency.MultiAliasImportRequireUse, []},
-          {Credo.Check.Consistency.UnusedVariableNames, []},
           {Credo.Check.Design.DuplicatedCode, []},
           {Credo.Check.Design.SkipTestWithoutComment, []},
           {Credo.Check.Readability.AliasAs, []},
@@ -235,7 +237,6 @@
           {Credo.Check.Readability.SingleFunctionToBlockPipe, []},
           {Credo.Check.Readability.SinglePipe, []},
           {Credo.Check.Readability.Specs, []},
-          {Credo.Check.Readability.StrictModuleLayout, []},
           {Credo.Check.Readability.WithCustomTaggedTuple, []},
           {Credo.Check.Refactor.ABCSize, []},
           {Credo.Check.Refactor.AppendSingleItem, []},

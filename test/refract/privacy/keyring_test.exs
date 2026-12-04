@@ -5,10 +5,7 @@ defmodule Refract.Privacy.KeyringTest do
 
   alias Refract.Privacy.Keyring
 
-  @root_1 :binary.copy(<<1>>, 32)
-  @root_2 :binary.copy(<<2>>, 32)
-
-  defp keyring(opts \\ []), do: Keyring.new!(Keyword.merge([keys: %{1 => @root_1}], opts))
+  import Refract.TestKeys
 
   describe "key/2" do
     test "derives a 32 byte key per domain with the current version" do
@@ -36,13 +33,13 @@ defmodule Refract.Privacy.KeyringTest do
     end
 
     test "the current version is the highest" do
-      keyring = keyring(keys: %{1 => @root_1, 2 => @root_2})
+      keyring = keyring(keys: %{1 => root_1(), 2 => root_2()})
 
       assert {2, _key} = Keyring.key(keyring, :account)
     end
 
     test "a pinned domain keeps its version" do
-      keyring = keyring(keys: %{1 => @root_1, 2 => @root_2}, pins: %{account: 1})
+      keyring = keyring(keys: %{1 => root_1(), 2 => root_2()}, pins: %{account: 1})
 
       assert {1, _key} = Keyring.key(keyring, :account)
       assert {2, _key} = Keyring.key(keyring, :customer)
@@ -50,7 +47,7 @@ defmodule Refract.Privacy.KeyringTest do
 
     test "adding a version leaves a pinned domain's key unchanged" do
       before = Keyring.key(keyring(), :account)
-      rotated = keyring(keys: %{1 => @root_1, 2 => @root_2}, pins: %{account: 1})
+      rotated = keyring(keys: %{1 => root_1(), 2 => root_2()}, pins: %{account: 1})
 
       assert Keyring.key(rotated, :account) == before
     end
@@ -79,7 +76,7 @@ defmodule Refract.Privacy.KeyringTest do
   describe "from_provider!/3" do
     test "loads keys from a provider" do
       prefix = "REFRACT_TEST_KEY_#{System.unique_integer([:positive])}"
-      System.put_env("#{prefix}_1", Base.encode64(@root_1))
+      System.put_env("#{prefix}_1", Base.encode64(root_1()))
       on_exit(fn -> System.delete_env("#{prefix}_1") end)
 
       keyring =
@@ -98,10 +95,10 @@ defmodule Refract.Privacy.KeyringTest do
   end
 
   test "inspect never shows keys" do
-    keyring = keyring(keys: %{1 => @root_1, 2 => @root_2})
+    keyring = keyring(keys: %{1 => root_1(), 2 => root_2()})
     output = inspect(keyring)
 
     assert output == "#Refract.Privacy.Keyring<versions: [1, 2]>"
-    refute output =~ Base.encode64(@root_1)
+    refute output =~ Base.encode64(root_1())
   end
 end

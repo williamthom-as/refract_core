@@ -2,6 +2,7 @@ defmodule Refract.CSV.Facts do
   @moduledoc false
 
   alias Refract.CSV.Encoding
+  alias Refract.CSV.Parsers
 
   @head_bytes 65_536
 
@@ -37,12 +38,13 @@ defmodule Refract.CSV.Facts do
   @spec run(Refract.source(), keyword()) :: {:ok, t()} | {:error, term()}
 
   def run(source, opts) do
-    separator = Keyword.get(opts, :separator, :detect)
-    encoding = Keyword.get(opts, :encoding, :auto)
+    separator = Keyword.fetch!(opts, :separator)
+    encoding = Keyword.fetch!(opts, :encoding)
 
     Encoding.validate!(encoding)
 
-    with {:ok, head} <- head(source),
+    with :ok <- supported_separator(separator),
+         {:ok, head} <- head(source),
          {:ok, trailing_newline} <- trailing_newline(source) do
       {bom, body} = bom(head)
       {counts, lines} = scan(body, false, %{}, %{}, [])
@@ -93,13 +95,8 @@ defmodule Refract.CSV.Facts do
   end
 
   defp head(path) when is_binary(path) do
-    with {:ok, file} <- File.open(path, [:read, :binary]) do
-      bytes = IO.binread(file, @head_bytes)
-
-      File.close(file)
-
-      {:ok, read_bytes(bytes)}
-    end
+    with {:ok, bytes} <- File.open(path, [:read, :binary], &IO.binread(&1, @head_bytes)),
+         do: {:ok, read_bytes(bytes)}
   end
 
   defp head(source), do: {:error, {:unsupported_source, source}}
@@ -120,14 +117,13 @@ defmodule Refract.CSV.Facts do
   defp last_byte(_path, 0), do: {:ok, false}
 
   defp last_byte(path, size) do
-    with {:ok, file} <- File.open(path, [:read, :binary]) do
-      {:ok, <<byte>>} = :file.pread(file, size - 1, 1)
-
-      File.close(file)
-
-      {:ok, line_ending?(byte)}
-    end
+    with {:ok, read} <- File.open(path, [:read, :binary], &:file.pread(&1, size - 1, 1)),
+         do: last_byte_read(read)
   end
+
+  defp last_byte_read({:ok, <<byte>>}), do: {:ok, line_ending?(byte)}
+  defp last_byte_read(:eof), do: {:ok, :unknown}
+  defp last_byte_read({:error, _reason} = error), do: error
 
   defp line_ending?(byte), do: byte in [?\n, ?\r]
 
@@ -183,6 +179,12 @@ defmodule Refract.CSV.Facts do
   defp line_endings(counts) when map_size(counts) == 0, do: :none
   defp line_endings(counts) when map_size(counts) == 1, do: counts |> Map.keys() |> hd()
   defp line_endings(_counts), do: :mixed
+
+  defp supported_separator(:detect), do: :ok
+  defp supported_separator(separator), do: separator |> Parsers.for_separator() |> supported()
+
+  defp supported({:ok, _parser}), do: :ok
+  defp supported({:error, _reason} = error), do: error
 
   defp delimiter(:detect, lines), do: detect(lines)
   defp delimiter(separator, _lines), do: {separator, :given}

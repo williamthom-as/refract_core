@@ -8,6 +8,7 @@ defmodule Refract.Test.EngineCase do
   alias Refract.Query
 
   defmacro __using__(opts) do
+    opts = Keyword.validate!(opts, [:engine])
     engine = Keyword.fetch!(opts, :engine)
 
     quote do

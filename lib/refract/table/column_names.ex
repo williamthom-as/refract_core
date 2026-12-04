@@ -1,7 +1,7 @@
 defmodule Refract.Table.ColumnNames do
   @moduledoc "row keys a header row has normalised to be valid/unique"
 
-  import Refract.String.Utils, only: [header_cell: 1]
+  import Refract.Cell, only: [header_cell: 1]
 
   @nil_col_prefix "col"
 
@@ -15,27 +15,16 @@ defmodule Refract.Table.ColumnNames do
   @spec from([Refract.cell()]) :: [String.t()]
 
   def from(header) do
-    normalised_header =
-      Enum.map(header, &header_cell/1)
+    cells = Enum.map(header, &header_cell/1)
+    reserved = cells |> Enum.reject(&is_nil/1) |> MapSet.new()
 
-    reserved =
-      Enum.reject(normalised_header, &is_nil/1)
-      |> MapSet.new()
-
-    {names, _c} =
-      normalised_header
+    {names, _taken} =
+      cells
       |> Enum.with_index()
-      |> Enum.map_reduce(MapSet.new(), fn {cell, idx}, acc ->
-        cleaned_name = if is_nil(cell), do: invalid_col_name(@nil_col_prefix, idx), else: cell
+      |> Enum.map_reduce(MapSet.new(), fn {cell, index}, taken ->
+        name = cell |> cell_name(index) |> unique_name(taken, reserved)
 
-        cleaned_name =
-          if MapSet.member?(acc, cleaned_name) do
-            normalise_col_name(cleaned_name, 2, acc, reserved)
-          else
-            cleaned_name
-          end
-
-        {cleaned_name, MapSet.put(acc, cleaned_name)}
+        {name, MapSet.put(taken, name)}
       end)
 
     names
@@ -55,20 +44,21 @@ defmodule Refract.Table.ColumnNames do
     |> Map.new()
   end
 
-  # privates
+  defp cell_name(nil, index), do: numbered_name(@nil_col_prefix, index)
+  defp cell_name(cell, _index), do: cell
 
-  # the complexities here come from forced renaming duplicate col headers
-  # that could be existing already [a,a,a_2] becomes [a,a_3,a_2] not [a,a_2,a_3]
+  defp unique_name(name, taken, reserved),
+    do: taken |> MapSet.member?(name) |> unique_name(name, taken, reserved)
 
-  defp normalise_col_name(candidate, idx, taken, reserved) do
-    temp_candidate = invalid_col_name(candidate, idx)
+  defp unique_name(false, name, _taken, _reserved), do: name
+  defp unique_name(true, name, taken, reserved), do: free_name(name, taken, reserved)
 
-    if MapSet.member?(taken, temp_candidate) or MapSet.member?(reserved, temp_candidate) do
-      normalise_col_name(candidate, idx + 1, taken, reserved)
-    else
-      temp_candidate
-    end
+  defp free_name(name, taken, reserved) do
+    2
+    |> Stream.iterate(&(&1 + 1))
+    |> Stream.map(&numbered_name(name, &1))
+    |> Enum.find(&(not MapSet.member?(taken, &1) and not MapSet.member?(reserved, &1)))
   end
 
-  defp invalid_col_name(existing_name, idx), do: "#{existing_name}_#{idx}"
+  defp numbered_name(name, number), do: "#{name}_#{number}"
 end

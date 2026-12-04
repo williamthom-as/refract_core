@@ -26,7 +26,13 @@ defmodule Refract.DocumentRulesTest do
 
   defp spec do
     Table.spec(
-      header: [columns: %{"sku" => ["sku"], "qty" => ["qty"], "line_total" => ["line total"]}],
+      header: [
+        columns: %{
+          "sku" => ["sku"],
+          "qty" => ["qty"],
+          "line_total" => [names: ["line total"], type: :number]
+        }
+      ],
       stop: [:blank]
     )
   end
@@ -36,7 +42,7 @@ defmodule Refract.DocumentRulesTest do
       name: "acme_invoice",
       spec: spec(),
       validation: [
-        columns: Keyword.get(opts, :columns, %{"line_total" => [:required, :number]}),
+        columns: Keyword.get(opts, :columns, %{"line_total" => [:required]}),
         document: document
       ],
       fields: Keyword.get(opts, :fields, %{"total" => [label: "total", rules: [:required]]})
@@ -102,10 +108,13 @@ defmodule Refract.DocumentRulesTest do
                        %{
                          fields: %{"total" => "136.50"},
                          rows: [
-                           %{"sku" => "A-100", "qty" => "3", "line_total" => "37.50"},
-                           %{"sku" => "B-200", "qty" => "1", "line_total" => "99.00"}
+                           %{"sku" => "A-100", "qty" => "3", "line_total" => line_37},
+                           %{"sku" => "B-200", "qty" => "1", "line_total" => line_99}
                          ]
                        }}
+
+      assert Decimal.eq?(line_37, Decimal.new("37.50"))
+      assert Decimal.eq?(line_99, Decimal.new("99.00"))
     end
 
     test "a rule that raises fails" do

@@ -27,9 +27,15 @@ defmodule Refract.Shape do
   alias Refract.Table.Spec
   alias Refract.Validate.Rules
 
-  import Refract.String.Utils, only: [blank?: 1]
+  import Refract.Cell, only: [blank?: 1]
+
+  @markers_validation_error "markers must be a list of {:file, Regex.t()} or {:content, Regex.t()}"
 
   @type marker :: {:file, Regex.t()} | {:content, Regex.t()}
+
+  @enforce_keys [:name, :version, :spec]
+
+  defstruct [:name, :version, :spec, :markers, :validation, fields: %{}]
 
   @type t :: %__MODULE__{
           name: String.t(),
@@ -39,10 +45,6 @@ defmodule Refract.Shape do
           validation: Rules.t(),
           fields: %{String.t() => Field.t()}
         }
-
-  @enforce_keys [:name, :version, :spec]
-
-  defstruct [:name, :version, :spec, :markers, :validation, fields: %{}]
 
   @type opt ::
           {:name, String.t()}
@@ -61,6 +63,7 @@ defmodule Refract.Shape do
           | {:invalid_value, {String.t(), term()}}
           | {:invalid_spec, String.t()}
           | {:invalid_shape, String.t()}
+          | {:misplaced_type, {String.t(), String.t()}}
 
   @type load_error ::
           error()
@@ -131,7 +134,12 @@ defmodule Refract.Shape do
     ArgValidator.validate_positive_integer!(version, :version)
     validate_markers(markers)
 
-    validation = Rules.new!(Keyword.fetch!(opts, :validation), spec.header.columns)
+    validation =
+      opts
+      |> Keyword.fetch!(:validation)
+      |> typed_validation(spec.header.types)
+      |> Rules.new(spec.header.columns)
+
     fields = fields(Keyword.fetch!(opts, :fields))
 
     %__MODULE__{
@@ -144,8 +152,25 @@ defmodule Refract.Shape do
     }
   end
 
+  defp typed_validation(validation, types) when is_list(validation),
+    do: Keyword.update(validation, :columns, typed_columns(%{}, types), &typed_columns(&1, types))
+
+  defp typed_validation(validation, _types), do: validation
+
+  defp typed_columns(columns, types) when is_map(columns) do
+    Enum.each(columns, fn {column, rules} ->
+      Rules.refuse_types!(rules, "validation rule #{column}", "column")
+    end)
+
+    Enum.reduce(types, columns, fn {column, type}, columns ->
+      Map.update(columns, column, [type], &Rules.with_type(&1, type))
+    end)
+  end
+
+  defp typed_columns(columns, _types), do: columns
+
   defp fields(fields) when is_map(fields),
-    do: Map.new(fields, fn {name, opts} -> {field_name(name), Field.new!(opts)} end)
+    do: Map.new(fields, fn {name, opts} -> {field_name(name), Field.new(opts)} end)
 
   defp fields(fields) do
     raise ArgumentError, "fields must be a map of names to field options, got: #{inspect(fields)}"
@@ -191,6 +216,15 @@ defmodule Refract.Shape do
 
   @spec describe_error(load_error()) :: String.t()
 
+  def describe_error({:misplaced_type, {"row.match." <> _column = path, word}}),
+    do: "#{path}: #{word} is a type, give the column a type and match it with typed"
+
+  def describe_error({:misplaced_type, {"fields." <> _field = path, word}}),
+    do: "#{path}: #{word} is a type, give the field a type"
+
+  def describe_error({:misplaced_type, {path, word}}),
+    do: "#{path}: #{word} is a type, give the column a type"
+
   def describe_error({:invalid_value, {key, _value}}), do: "invalid_value #{key}"
 
   def describe_error({reason, detail}) when is_binary(detail) or is_atom(detail),
@@ -204,21 +238,27 @@ defmodule Refract.Shape do
     end
   end
 
-  defp validate_name(_), do: raise(ArgumentError, "name must be a string")
+  defp validate_name(name) do
+    raise ArgumentError, "name must be a string, got: #{inspect(name)}"
+  end
 
   defp validate_spec(%Spec{}), do: :ok
 
-  defp validate_spec(_), do: raise(ArgumentError, "spec must be a Refract.Table.Spec")
-
-  @markers_validation_error "markers must be a list of {:file, Regex.t()} or {:content, Regex.t()}"
+  defp validate_spec(spec) do
+    raise ArgumentError, "spec must be a Refract.Table.Spec, got: #{inspect(spec)}"
+  end
 
   defp validate_markers(markers) when is_list(markers) do
     Enum.each(markers, fn
       {:file, regex} when is_struct(regex, Regex) -> :ok
       {:content, regex} when is_struct(regex, Regex) -> :ok
-      _ -> raise ArgumentError, @markers_validation_error
+      marker -> invalid_markers(marker)
     end)
   end
 
-  defp validate_markers(_), do: raise(ArgumentError, @markers_validation_error)
+  defp validate_markers(markers), do: invalid_markers(markers)
+
+  defp invalid_markers(markers) do
+    raise ArgumentError, "#{@markers_validation_error}, got: #{inspect(markers)}"
+  end
 end

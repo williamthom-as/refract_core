@@ -12,20 +12,21 @@ defmodule Refract.Validate do
     passes every rule but `:required`)
   """
 
+  alias Refract.Grid
   alias Refract.Shape
   alias Refract.Shape.Field
   alias Refract.Table.Locate
   alias Refract.Table.Report
-
   alias Refract.Validate.Check
   alias Refract.Validate.CrossRow
+  alias Refract.Validate.Ctx
   alias Refract.Validate.Issue
   alias Refract.Validate.Result
   alias Refract.Validate.Rules
   alias Refract.Validate.Unique
 
   import Refract.ArgValidator, only: [validate_positive_integer!: 2]
-  import Refract.String.Utils, only: [blank?: 1]
+  import Refract.Cell, only: [blank?: 1]
   import Refract.Validate.Issue, only: [shown: 2]
 
   @type opt ::
@@ -43,7 +44,7 @@ defmodule Refract.Validate do
   @spec passes?(Rules.rule(), Refract.cell()) :: boolean()
 
   def passes?(rule, cell) do
-    Rules.validate_rules!([rule])
+    Check.validate!(rule)
 
     is_nil(first_failed([rule], cell))
   end
@@ -51,47 +52,23 @@ defmodule Refract.Validate do
   @spec rows(Enumerable.t(), Shape.t() | module(), [opt()]) :: Enumerable.t(tagged())
 
   def rows(rows, shape, opts \\ []) do
-    opts =
-      Keyword.validate!(opts, Keyword.take(options(), [:values, :identify_by, :max_tracked]))
-
-    values = Keyword.fetch!(opts, :values)
-    identify_by = opts |> Keyword.fetch!(:identify_by) |> identify_by()
-    max_tracked = Keyword.fetch!(opts, :max_tracked)
-
-    validate_positive_integer!(max_tracked, :max_tracked)
-
-    %Shape{validation: %Rules{columns: columns, rows: row_rules, unique: unique}} =
-      Shape.resolve(shape)
-
-    columns = Enum.sort(columns)
+    ctx = ctx!(shape, opts, Keyword.take(options(), [:values, :identify_by, :max_tracked]))
 
     rows
+    |> Stream.map(&Refract.Table.typed_row(&1, ctx.spec.header.types))
     |> Stream.with_index(1)
-    |> mark_rows(checks(unique, max_tracked), {columns, row_rules, values}, identify_by)
-  end
-
-  defp mark_rows(lines, [], {columns, row_rules, values}, identify_by) do
-    Stream.map(lines, fn {row, line} ->
-      issues = row |> issues(line, columns, row_rules, values) |> recorded(row, identify_by)
-
-      mark_row(row, issues)
-    end)
-  end
-
-  defp mark_rows(lines, checks, {columns, row_rules, values}, identify_by) do
-    lines
-    |> Stream.map(fn {row, line} ->
-      {row, line, issues(row, line, columns, row_rules, values)}
-    end)
-    |> CrossRow.run(checks, values)
-    |> Stream.map(fn {row, issues} -> mark_row(row, recorded(issues, row, identify_by)) end)
+    |> Stream.map(fn {row, line} -> {row, line, issues(row, line, ctx)} end)
+    |> checked(ctx)
+    |> Stream.map(fn {row, issues} -> mark_row(row, recorded(issues, row, ctx)) end)
   end
 
   @spec source(Enumerable.t(), Shape.t() | module(), keyword()) ::
           {:ok, Result.t()} | {:error, {:header_not_found, Locate.header_miss()}}
 
   def source(raw, shape, opts) do
-    with {:ok, missing, steps} <- steps(raw, shape, opts) do
+    {header_opts, opts} = Keyword.split(opts, Keyword.keys(Locate.header_options()))
+
+    with {:ok, missing, steps} <- steps(raw, ctx!(shape, opts, options()), header_opts) do
       {count, issues} =
         Enum.reduce(steps, {0, Enum.reverse(missing)}, fn {_row, issues}, {count, found} ->
           {count + 1, Enum.reverse(issues, found)}
@@ -102,24 +79,29 @@ defmodule Refract.Validate do
   end
 
   @doc false
-  @spec table(Enumerable.t(), Shape.t() | module(), keyword()) ::
-          {:ok, Result.t(), [Refract.row()]} | {:error, {:header_not_found, Locate.header_miss()}}
+  @spec grid(Grid.t(), Shape.t() | module(), keyword()) ::
+          {:ok, Result.t()} | {:error, {:header_not_found, Locate.header_miss()}}
 
-  def table(raw, shape, opts) do
-    with {:ok, missing, steps} <- steps(raw, shape, opts) do
+  def grid(%Grid{height: height} = grid, shape, opts) do
+    {header_opts, opts} =
+      opts
+      |> Keyword.put_new(:within, height)
+      |> Keyword.split(Keyword.keys(Locate.header_options()))
+
+    ctx = ctx!(shape, opts, options())
+
+    with {:ok, missing, steps} <- grid |> Grid.rows_as_list() |> steps(ctx, header_opts) do
       {rows, issues} = Enum.unzip(steps)
 
-      {:ok, result(length(rows), missing ++ List.flatten(issues)), rows}
+      {:ok,
+       result(length(rows), missing ++ List.flatten(issues))
+       |> fields(Grid.located_fields(grid, shape), shape, ctx)
+       |> document(rows, shape)}
     end
   end
 
-  defp steps(raw, shape, opts) do
-    {header_opts, opts} = Keyword.split(opts, Keyword.keys(Locate.header_options()))
-
-    opts = Keyword.validate!(opts, options())
-    values = Keyword.fetch!(opts, :values)
-    indexing = Keyword.fetch!(opts, :indexing)
-    identify_by = opts |> Keyword.fetch!(:identify_by) |> identify_by()
+  defp ctx!(shape, opts, defaults) do
+    opts = Keyword.validate!(opts, defaults)
     max_tracked = Keyword.fetch!(opts, :max_tracked)
 
     validate_positive_integer!(max_tracked, :max_tracked)
@@ -127,45 +109,41 @@ defmodule Refract.Validate do
     %Shape{spec: spec, validation: %Rules{columns: columns, rows: row_rules, unique: unique}} =
       Shape.resolve(shape)
 
+    %Ctx{
+      spec: spec,
+      columns: Enum.sort(columns),
+      row_rules: row_rules,
+      checks: Enum.map(unique, &Unique.new(&1, max_tracked)),
+      identify_by: opts |> Keyword.fetch!(:identify_by) |> identify_by(),
+      indexing: Keyword.get(opts, :indexing),
+      values: Keyword.fetch!(opts, :values)
+    }
+  end
+
+  defp steps(raw, %Ctx{spec: spec, columns: columns, indexing: indexing} = ctx, header_opts) do
     with {:ok, header_row, positions, steps} <-
            Locate.body(raw, spec, [misses: :unlimited, indexing: indexing] ++ header_opts) do
       absent = Locate.absent(spec, positions)
-      {missing, columns} = columns |> Enum.sort() |> Enum.split_with(&missing?(&1, absent))
-
-      step_issues = &step_issues(&1, columns, row_rules, values)
+      {missing, present} = Enum.split_with(columns, &missing?(&1, absent))
+      ctx = %{ctx | columns: present}
 
       {:ok, Enum.map(missing, &missing_issue(&1, header_row)),
-       steps_with_issues(
-         steps,
-         checks(unique, max_tracked),
-         absent,
-         step_issues,
-         values,
-         identify_by
-       )}
+       steps
+       |> Stream.map(fn {_kind, row, %Report.Line{row: line} = report} ->
+         row = Map.merge(row, absent)
+
+         {row, line, step_issues(row, report, ctx)}
+       end)
+       |> checked(ctx)
+       |> Stream.map(fn {row, issues} -> {row, recorded(issues, row, ctx)} end)}
     end
   end
 
-  defp steps_with_issues(steps, [], absent, step_issues, _values, identify_by) do
-    Stream.map(steps, fn {kind, row, report} ->
-      row = Map.merge(row, absent)
+  defp checked(lines, %Ctx{checks: []}),
+    do: Stream.map(lines, fn {row, _line, issues} -> {row, issues} end)
 
-      {row, {kind, row, report} |> step_issues.() |> recorded(row, identify_by)}
-    end)
-  end
-
-  defp steps_with_issues(steps, checks, absent, step_issues, values, identify_by) do
-    steps
-    |> Stream.map(fn {kind, row, %Report.Line{row: line} = report} ->
-      row = Map.merge(row, absent)
-
-      {row, line, step_issues.({kind, row, report})}
-    end)
-    |> CrossRow.run(checks, values)
-    |> Stream.map(fn {row, issues} -> {row, recorded(issues, row, identify_by)} end)
-  end
-
-  defp checks(unique, max_tracked), do: Enum.map(unique, &Unique.new(&1, max_tracked))
+  defp checked(lines, %Ctx{checks: checks, values: values}),
+    do: CrossRow.run(lines, checks, values)
 
   defp missing?({column, rules}, absent), do: is_map_key(absent, column) and :required in rules
 
@@ -176,9 +154,7 @@ defmodule Refract.Validate do
 
   defp with_issues(result, issues), do: %{result | issues: issues, valid: issues == []}
 
-  @spec document(Result.t(), [Refract.row()], Shape.t() | module()) :: Result.t()
-
-  def document(%Result{issues: issues, fields: fields} = result, rows, shape) do
+  defp document(%Result{issues: issues, fields: fields} = result, rows, shape) do
     %Shape{validation: %Rules{document: rules}} = Shape.resolve(shape)
 
     document = %{fields: fields, rows: rows}
@@ -189,16 +165,8 @@ defmodule Refract.Validate do
     with_issues(result, issues)
   end
 
-  @spec fields(
-          Result.t(),
-          %{String.t() => {Refract.cell(), pos_integer() | nil}},
-          Shape.t() | module(),
-          keyword()
-        ) :: Result.t()
-
-  def fields(%Result{issues: issues} = result, located, shape, opts) do
+  defp fields(%Result{issues: issues} = result, located, shape, %Ctx{values: values}) do
     %Shape{fields: fields} = Shape.resolve(shape)
-    values = Keyword.get(opts, :values, false)
 
     field_issues =
       for {name, %Field{rules: rules}} <- Enum.sort(fields),
@@ -212,13 +180,8 @@ defmodule Refract.Validate do
     }
   end
 
-  defp step_issues(
-         {_kind, row, %Report.Line{row: line, columns: recognised}},
-         columns,
-         row_rules,
-         values
-       ) do
-    validation = column_issues(row, line, columns, values)
+  defp step_issues(row, %Report.Line{row: line, columns: recognised}, %Ctx{values: values} = ctx) do
+    validation = column_issues(row, line, ctx)
     covered = Enum.map(validation, & &1.column)
 
     recognition =
@@ -231,13 +194,13 @@ defmodule Refract.Validate do
             value: shown(values, Map.get(row, column))
           }
 
-    Enum.sort_by(validation ++ recognition, & &1.column) ++ row_issues(row, line, row_rules)
+    Enum.sort_by(validation ++ recognition, & &1.column) ++ row_issues(row, line, ctx)
   end
 
   defp identify_by(nil), do: nil
   defp identify_by(column) when is_binary(column), do: [column]
 
-  defp identify_by([_ | _] = columns) do
+  defp identify_by([_column | _rest] = columns) do
     if Enum.all?(columns, &is_binary/1), do: columns, else: invalid_identify_by(columns)
   end
 
@@ -248,9 +211,9 @@ defmodule Refract.Validate do
           "identify_by must be a column name or a list of them, got: #{inspect(identify_by)}"
   end
 
-  defp recorded(issues, _row, nil), do: issues
+  defp recorded(issues, _row, %Ctx{identify_by: nil}), do: issues
 
-  defp recorded(issues, row, identify_by) do
+  defp recorded(issues, row, %Ctx{identify_by: identify_by}) do
     record = Map.new(identify_by, &{&1, Map.get(row, &1)})
 
     Enum.map(issues, &%{&1 | record: record})
@@ -259,17 +222,16 @@ defmodule Refract.Validate do
   defp mark_row(row, []), do: {:ok, row}
   defp mark_row(row, issues), do: {:invalid, row, issues}
 
-  defp issues(row, line, columns, row_rules, values),
-    do: column_issues(row, line, columns, values) ++ row_issues(row, line, row_rules)
+  defp issues(row, line, ctx), do: column_issues(row, line, ctx) ++ row_issues(row, line, ctx)
 
-  defp column_issues(row, line, columns, values) do
+  defp column_issues(row, line, %Ctx{columns: columns, values: values}) do
     for {column, rules} <- columns,
         cell <- [Map.get(row, column)],
         rule = first_failed(rules, cell),
         do: %Issue{line: line, column: column, rule: rule_name(rule), value: shown(values, cell)}
   end
 
-  defp row_issues(row, line, row_rules) do
+  defp row_issues(row, line, %Ctx{row_rules: row_rules}) do
     for {name, fun} <- row_rules,
         not Check.holds?(fun, row),
         do: %Issue{line: line, column: nil, rule: name}

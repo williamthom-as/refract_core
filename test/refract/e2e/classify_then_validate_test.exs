@@ -8,7 +8,7 @@ defmodule Refract.E2E.ClassifyThenValidateTest do
   alias Refract.Classify
   alias Refract.Classify.Result
   alias Refract.Parse
-  alias Refract.Reader
+  alias Refract.Reader.Lookup
   alias Refract.Shape
   alias Refract.Table
 
@@ -21,12 +21,12 @@ defmodule Refract.E2E.ClassifyThenValidateTest do
           header: [
             columns: %{
               "sku" => ["sku"],
-              "qty" => ["qty"],
+              "qty" => [names: ["qty"], type: :number],
               "unit_price" => ["unit price"],
-              "line_total" => ["line total"]
+              "line_total" => [names: ["line total"], type: :number]
             }
           ],
-          row: [match: %{"qty" => :number, "line_total" => :number}],
+          row: [match: %{"qty" => :typed, "line_total" => :typed}],
           stop: [:blank]
         ),
       validation: [
@@ -47,13 +47,13 @@ defmodule Refract.E2E.ClassifyThenValidateTest do
           header: [
             columns: %{
               "account" => ["account"],
-              "usage_date" => ["usage date"],
-              "cost" => ["cost (usd)"]
+              "usage_date" => [names: ["usage date"], type: :date],
+              "cost" => [names: ["cost (usd)"], type: :number]
             }
           ],
-          row: [match: %{"cost" => :number}]
+          row: [match: %{"cost" => :typed}]
         ),
-      validation: [columns: %{"account" => [~r/^\d{12}$/], "usage_date" => [:required, :date]}]
+      validation: [columns: %{"account" => [~r/^\d{12}$/], "usage_date" => [:required]}]
     )
   end
 
@@ -69,7 +69,7 @@ defmodule Refract.E2E.ClassifyThenValidateTest do
     do: File.write!(Path.join(dir, name), Enum.join(lines, "\n") <> "\n")
 
   defp decide({path, {:ok, %Result{verdict: :match} = result}}) do
-    {:ok, {reader, reader_opts}} = Reader.for_path(path)
+    {:ok, {reader, reader_opts}} = Lookup.for_path(path)
     {:ok, validation} = reader.validate(path, result.shape, reader_opts)
 
     {Path.basename(path), result.shape.name, outcome(validation)}

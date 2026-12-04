@@ -4,14 +4,19 @@ defmodule Refract.Table do
   by its columns, then find it anywhere in a file. useful if your file is not in a strict tabular
   format, or has multiple tables in it.
 
-  header columns take aliases and regexes, rows take rules, stop ends the table.
+  header columns take aliases and regexes and a type, rows take rules (`:typed` for the column's type), stop ends the table.
 
   `locate` searches the first `within:` lines and streams the rows below
 
       spec =
         Refract.Table.spec(
-          header: [columns: %{"sku" => ["sku"], "total" => ["line total", "total"]}],
-          row: [match: %{"sku" => :integer, "total" => :number}],
+          header: [
+            columns: %{
+              "sku" => [names: ["sku"], type: :integer],
+              "total" => [names: ["line total", "total"], type: :number]
+            }
+          ],
+          row: [match: %{"sku" => :typed, "total" => :typed}],
           stop: [:blank]
         )
 
@@ -19,11 +24,11 @@ defmodule Refract.Table do
       Enum.to_list(table.rows)
   """
 
+  alias Refract.Table.Cast
   alias Refract.Table.Concat
   alias Refract.Table.Locate
   alias Refract.Table.Report
   alias Refract.Table.Scan
-
   alias Refract.Table.Spec
   alias Refract.Table.Spec.Header
   alias Refract.Table.Spec.Row
@@ -84,6 +89,11 @@ defmodule Refract.Table do
   def ordered_row(row, positions) do
     Map.new(positions, fn {name, pos} -> {name, Enum.at(row, pos)} end)
   end
+
+  @spec typed_row(Refract.row(), %{String.t() => Refract.Table.Spec.Row.type()}) ::
+          Refract.row()
+
+  def typed_row(row, types), do: Cast.row(row, types)
 
   @spec locate(Enumerable.t(), Spec.t(), keyword()) ::
           {:ok, t()} | {:error, {:header_not_found, Locate.header_miss()}}

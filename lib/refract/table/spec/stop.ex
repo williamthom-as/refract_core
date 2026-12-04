@@ -1,7 +1,7 @@
 defmodule Refract.Table.Spec.Stop do
   @moduledoc false
 
-  import Refract.String.Utils, only: [blank_line?: 1]
+  import Refract.Cell, only: [blank_line?: 1]
   import Refract.Utils, only: [truthy?: 1]
 
   @enforce_keys [:conditions]
@@ -34,12 +34,14 @@ defmodule Refract.Table.Spec.Stop do
     end)
   end
 
-  defp validate_conditions(_), do: raise(ArgumentError, "stop must be a list")
+  defp validate_conditions(conditions) do
+    raise ArgumentError, "stop must be a list, got: #{inspect(conditions)}"
+  end
 
   defp valid_condition?(:blank), do: true
   defp valid_condition?({:contains, %Regex{}}), do: true
   defp valid_condition?(fun) when is_function(fun, 1), do: true
-  defp valid_condition?(_), do: false
+  defp valid_condition?(_condition), do: false
 
   @spec matches(t(), Refract.raw_row()) :: :continue | {:stop, condition()}
 

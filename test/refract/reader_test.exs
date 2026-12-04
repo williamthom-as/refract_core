@@ -1,6 +1,8 @@
 defmodule Refract.ReaderTest do
   use ExUnit.Case, async: true
 
+  @moduletag timeout: 5_000
+
   defmodule StubReader do
     use Refract.Reader
 
@@ -82,22 +84,30 @@ defmodule Refract.ReaderTest do
     end
   end
 
-  describe "for_path/2" do
+  describe "Reader.Lookup.for_path/2" do
     test "csv and tsv go to the csv reader whatever their case" do
-      assert Refract.Reader.for_path("bills.csv") == {:ok, {Refract.CSV, []}}
-      assert Refract.Reader.for_path("BILLS.TSV") == {:ok, {Refract.CSV, []}}
+      assert Refract.Reader.Lookup.for_path("bills.csv") == {:ok, {Refract.CSV, []}}
+      assert Refract.Reader.Lookup.for_path("BILLS.TSV") == {:ok, {Refract.CSV, []}}
     end
 
     test "a caller reader adds its extensions, with its options" do
       readers = [{Refract.TestReaders.Txt, separator: "|"}]
 
-      assert Refract.Reader.for_path("bills.txt", readers) ==
+      assert Refract.Reader.Lookup.for_path("bills.txt", readers) ==
                {:ok, {Refract.TestReaders.Txt, [separator: "|"]}}
     end
 
     test "anything else is unsupported" do
-      assert Refract.Reader.for_path("notes.md") == {:error, {:unsupported, "md"}}
-      assert Refract.Reader.for_path("README") == {:error, {:unsupported, ""}}
+      assert Refract.Reader.Lookup.for_path("notes.md") == {:error, {:unsupported, "md"}}
+      assert Refract.Reader.Lookup.for_path("README") == {:error, {:unsupported, ""}}
+    end
+
+    test "the lookup is not on Refract.Reader" do
+      Code.ensure_loaded!(Refract.Reader)
+
+      refute function_exported?(Refract.Reader, :for_path, 1)
+      refute function_exported?(Refract.Reader, :for_path, 2)
+      refute function_exported?(Refract.Reader, :validate_readers!, 1)
     end
   end
 
@@ -132,8 +142,12 @@ defmodule Refract.ReaderTest do
     defp ledger do
       Shape.new(
         name: "ledger",
-        spec: Table.spec(header: [columns: %{"account" => ["account"], "amount" => ["amount"]}]),
-        validation: [columns: %{"amount" => [:number]}]
+        spec:
+          Table.spec(
+            header: [
+              columns: %{"account" => ["account"], "amount" => [names: ["amount"], type: :number]}
+            ]
+          )
       )
     end
 

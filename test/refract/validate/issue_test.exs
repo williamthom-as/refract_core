@@ -8,7 +8,7 @@ defmodule Refract.Validate.IssueTest do
   alias Refract.Table
   alias Refract.Validate.Issue
 
-  defp describe_issue(fields), do: Issue.describe(struct!(Issue, fields))
+  import Refract.TestIssues, only: [describe_issue: 1]
 
   describe "where" do
     test "line and column" do
@@ -86,8 +86,13 @@ defmodule Refract.Validate.IssueTest do
     shape =
       Shape.new(
         name: "ledger",
-        spec: Table.spec(header: [columns: %{"account" => ["account"], "amount" => ["amount"]}]),
-        validation: [columns: %{"account" => [:required], "amount" => [:number]}]
+        spec:
+          Table.spec(
+            header: [
+              columns: %{"account" => ["account"], "amount" => [names: ["amount"], type: :number]}
+            ]
+          ),
+        validation: [columns: %{"account" => [:required]}]
       )
 
     source = {:string, "Account,Amount\n,1.00\nA-100,n/a\n"}

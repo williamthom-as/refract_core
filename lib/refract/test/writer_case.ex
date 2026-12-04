@@ -8,6 +8,7 @@ defmodule Refract.Test.WriterCase do
   """
 
   defmacro __using__(opts) do
+    opts = Keyword.validate!(opts, [:writer, :read])
     writer = Keyword.fetch!(opts, :writer)
     read = Keyword.fetch!(opts, :read)
 

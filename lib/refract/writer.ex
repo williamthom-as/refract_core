@@ -11,13 +11,14 @@ defmodule Refract.Writer do
   """
 
   alias Refract.ArgValidator
-  alias Refract.Writer.Lookup
 
   @callback encode(rows :: Enumerable.t(), opts :: keyword()) :: Enumerable.t()
 
   @callback encode_options() :: keyword()
 
   @callback extension() :: String.t()
+
+  @write_buffer_size 1_000
 
   @type write_chunks_opt :: {:rows_per_file, pos_integer()} | {atom(), term()}
 
@@ -32,16 +33,10 @@ defmodule Refract.Writer do
       @spec write_chunks(Enumerable.t(), Path.t(), [Refract.Writer.write_chunks_opt()]) ::
               {:ok, [Path.t()]} | {:error, File.posix()}
 
-      def write_chunks(rows, path, opts \\ []),
+      def write_chunks(rows, path, opts),
         do: Refract.Writer.write_chunks(__MODULE__, rows, path, opts)
     end
   end
-
-  @write_buffer_size 1_000
-
-  @spec for_path(Path.t(), [module()]) :: {:ok, module()} | {:error, {:unsupported, String.t()}}
-
-  def for_path(path, writers \\ []), do: Lookup.for_path(path, writers)
 
   @spec cells(Enumerable.t(), [String.t()] | nil) :: Enumerable.t()
 
@@ -72,12 +67,12 @@ defmodule Refract.Writer do
         |> writer.encode(opts)
         |> Stream.chunk_every(@write_buffer_size)
         |> Enum.each(&IO.binwrite(file, &1))
-      rescue
-        e ->
+      catch
+        kind, reason ->
           File.close(file)
           File.rm(tmp)
 
-          reraise e, __STACKTRACE__
+          :erlang.raise(kind, reason, __STACKTRACE__)
       end
 
       publish(file, tmp, path)
@@ -99,7 +94,7 @@ defmodule Refract.Writer do
   @spec write_chunks(module(), Enumerable.t(), Path.t(), [write_chunks_opt()]) ::
           {:ok, [Path.t()]} | {:error, File.posix()}
 
-  def write_chunks(writer, rows, path, opts \\ []) do
+  def write_chunks(writer, rows, path, opts) do
     {chunk_opts, write_opts} = Keyword.split(opts, [:rows_per_file])
 
     rows_per_file = Keyword.fetch!(chunk_opts, :rows_per_file)
@@ -117,11 +112,11 @@ defmodule Refract.Writer do
         {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
-    |> case do
-      {:ok, paths} -> {:ok, Enum.reverse(paths)}
-      {:error, reason} -> {:error, reason}
-    end
+    |> in_order()
   end
+
+  defp in_order({:ok, paths}), do: {:ok, Enum.reverse(paths)}
+  defp in_order({:error, _reason} = error), do: error
 
   defp numbered(path, index, extension),
     do: numbered(Path.rootname(path), Path.extname(path), index, extension)

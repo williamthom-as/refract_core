@@ -16,7 +16,7 @@ defmodule Refract.Profile.FolderTest do
   @ledger_columns %{
     "account" => ["account"],
     "cost_centre" => ["cost centre"],
-    "amount" => ["amount"]
+    "amount" => [names: ["amount"], type: :number]
   }
 
   defp ledger(name \\ "ledger", version \\ 1, columns \\ @ledger_columns) do
@@ -26,7 +26,7 @@ defmodule Refract.Profile.FolderTest do
       spec:
         Table.spec(
           header: [columns: columns, required: Map.keys(columns)],
-          row: [match: %{"amount" => :number}]
+          row: [match: %{"amount" => :typed}]
         )
     )
   end
@@ -36,8 +36,8 @@ defmodule Refract.Profile.FolderTest do
       name: "statement",
       spec:
         Table.spec(
-          header: [columns: %{"date" => ["date"], "payee" => ["payee"]}],
-          row: [match: %{"date" => :date}]
+          header: [columns: %{"date" => [names: ["date"], type: :date], "payee" => ["payee"]}],
+          row: [match: %{"date" => :typed}]
         )
     )
   end

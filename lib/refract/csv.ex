@@ -26,6 +26,7 @@ defmodule Refract.CSV do
   use Refract.Reader
   use Refract.Writer
 
+  alias Refract.ArgValidator
   alias Refract.CSV.Encoding
   alias Refract.CSV.Facts
   alias Refract.CSV.Parsers
@@ -61,7 +62,7 @@ defmodule Refract.CSV do
     with {:ok, format} <- Facts.format(source, Keyword.fetch!(opts, :separator)),
          :ok <- supported(format, encoding),
          {:ok, parser} <- Parsers.for_separator(format.separator),
-         {:ok, content} <- Source.open(source, opts) do
+         {:ok, content} <- Source.open(source) do
       {:ok,
        content
        |> parser.to_line_stream()
@@ -79,7 +80,7 @@ defmodule Refract.CSV do
     opts = Keyword.validate!(opts, encode_options())
     escape_formulas = Keyword.fetch!(opts, :escape_formulas)
 
-    validate_escape_formulas(escape_formulas)
+    ArgValidator.validate_boolean!(escape_formulas, :escape_formulas)
 
     parser = opts |> Keyword.fetch!(:separator) |> Parsers.for_separator() |> dump_parser!()
 
@@ -98,12 +99,6 @@ defmodule Refract.CSV do
   defp supported(%{utf16: true}, :auto), do: {:error, {:unsupported_encoding, :utf16}}
   defp supported(%{line_endings: :cr}, _encoding), do: {:error, {:unsupported_line_endings, :cr}}
   defp supported(_format, _encoding), do: :ok
-
-  defp validate_escape_formulas(escape_formulas) when is_boolean(escape_formulas), do: :ok
-
-  defp validate_escape_formulas(escape_formulas) do
-    raise ArgumentError, "escape_formulas must be true or false, got: #{inspect(escape_formulas)}"
-  end
 
   defp escape_formulas(lines, false), do: lines
 

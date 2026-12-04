@@ -18,10 +18,10 @@ defmodule Refract.Grid do
 
   alias Refract.Grid.Classify
   alias Refract.Grid.Lookup
-
   alias Refract.Shape
   alias Refract.Shape.Field
   alias Refract.Table
+  alias Refract.Table.Cast
   alias Refract.Table.Locate
   alias Refract.Table.Spec
   alias Refract.Validate
@@ -72,16 +72,7 @@ defmodule Refract.Grid do
   @spec validate(t(), Shape.t() | module(), keyword()) ::
           {:ok, Validate.Result.t()} | {:error, {:header_not_found, Locate.header_miss()}}
 
-  def validate(%__MODULE__{height: height} = grid, shape, opts \\ []) do
-    opts = Keyword.put_new(opts, :within, height)
-
-    with {:ok, result, rows} <- grid |> rows_as_list() |> Validate.table(shape, opts) do
-      {:ok,
-       result
-       |> Validate.fields(located_fields(grid, shape), shape, opts)
-       |> Validate.document(rows, shape)}
-    end
-  end
+  def validate(%__MODULE__{} = grid, shape, opts \\ []), do: Validate.grid(grid, shape, opts)
 
   @spec fields(t(), Shape.t() | module()) :: %{String.t() => Refract.cell()}
 
@@ -97,7 +88,9 @@ defmodule Refract.Grid do
   def located_fields(%__MODULE__{} = grid, shape) do
     %Shape{fields: fields} = Shape.resolve(shape)
 
-    Map.new(fields, fn {name, field} -> {name, field_value(grid, field)} end)
+    Map.new(fields, fn {name, field} ->
+      {name, grid |> field_value(field) |> typed_field(field)}
+    end)
   end
 
   @spec cell(t(), String.t()) :: Refract.cell()
@@ -134,4 +127,7 @@ defmodule Refract.Grid do
     do: Lookup.value_line(grid, label: label, take: take)
 
   defp field_value(grid, %Field{at: at}), do: Lookup.cell_line(grid, at)
+
+  defp typed_field(located, %Field{type: nil}), do: located
+  defp typed_field({value, line}, %Field{type: type}), do: {Cast.cell(value, type), line}
 end

@@ -15,7 +15,7 @@ defmodule Refract.ProfileTest do
   @columns %{
     "account" => ["account"],
     "cost_centre" => ["cost centre"],
-    "amount" => ["amount"],
+    "amount" => [names: ["amount"], type: :number],
     "branch" => ["branch"]
   }
 
@@ -40,7 +40,7 @@ defmodule Refract.ProfileTest do
         spec:
           Table.spec(
             header: [columns: @columns, required: ["account", "amount"], min_matches: 2],
-            row: [match: %{"amount" => :number}]
+            row: [match: %{"amount" => :typed}]
           )
       ] ++ opts
     )

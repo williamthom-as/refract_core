@@ -5,7 +5,7 @@ defmodule Refract.Profile.Group do
   alias Refract.Profile.Cluster
   alias Refract.Profile.Variant
 
-  import Refract.String.Utils, only: [text: 1]
+  import Refract.Cell, only: [text: 1]
 
   @type counted :: %{Refract.cell() => {non_neg_integer(), Variant.t()}}
 
@@ -66,7 +66,7 @@ defmodule Refract.Profile.Group do
   defp first_seen(ranked), do: ranked |> Enum.map(&elem(&1, 0)) |> Enum.min()
 
   defp cluster({_key, members, via}) do
-    [{_order, %Variant{value: most_common}} | _] =
+    [{_order, %Variant{value: most_common}} | _rest] =
       ranked = Enum.sort_by(members, fn {order, %Variant{count: count}} -> {-count, order} end)
 
     %Cluster{

@@ -183,5 +183,17 @@ defmodule Refract.CSV.StreamTest do
                "empty" => ""
              }
     end
+
+    test "skip: below zero raises naming skip" do
+      assert_raise ArgumentError, "skip must be a non negative integer, got: -1", fn ->
+        Refract.CSV.stream({:string, "id\n1\n2\n"}, skip: -1)
+      end
+    end
+
+    test "skip: not an integer raises naming skip" do
+      assert_raise ArgumentError, ~r/^skip must be a non negative integer/, fn ->
+        Refract.CSV.stream({:string, "id\n1\n2\n"}, skip: "x")
+      end
+    end
   end
 end

@@ -19,12 +19,12 @@ defmodule Refract.ValidateTest do
   @columns %{
     "sku" => ["sku"],
     "description" => ["description"],
-    "qty" => ["qty"],
-    "unit_price" => ["unit price"],
-    "line_total" => ["line total"]
+    "qty" => [names: ["qty"], type: :integer],
+    "unit_price" => [names: ["unit price"], type: :number],
+    "line_total" => [names: ["line total"], type: :number]
   }
 
-  defp spec, do: Table.spec(header: [columns: @columns], row: [match: %{"qty" => :number}])
+  defp spec, do: Table.spec(header: [columns: @columns], row: [match: %{"qty" => :typed}])
 
   def invoice(validation \\ default_validation()),
     do: Shape.new(name: "invoice", spec: spec(), validation: validation)
@@ -33,9 +33,9 @@ defmodule Refract.ValidateTest do
     [
       columns: %{
         "sku" => [:required, ~r/^[A-Z]-\d{3}$/],
-        "qty" => [:required, :integer, {:min, 1}],
-        "unit_price" => [:number, {:min, 0}],
-        "line_total" => [:required, :number, {:max, 10_000}]
+        "qty" => [:required, {:min, 1}],
+        "unit_price" => [{:min, 0}],
+        "line_total" => [:required, {:max, 10_000}]
       },
       rows: [{:line_total_adds_up, &adds_up?/1}]
     ]
@@ -62,6 +62,8 @@ defmodule Refract.ValidateTest do
     )
   end
 
+  defp typed(row), do: Table.typed_row(row, spec().header.types)
+
   defp validate(rows, shape \\ invoice(), opts \\ []),
     do: rows |> Validate.rows(shape, opts) |> Enum.to_list()
 
@@ -72,13 +74,15 @@ defmodule Refract.ValidateTest do
     test "a row passing every rule is ok" do
       row = line(%{})
 
-      assert validate([row]) == [{:ok, row}]
+      assert validate([row]) == [{:ok, typed(row)}]
     end
 
     test "a failing column rule names the row, the column and the rule" do
       row = line(%{"line_total" => "12500.00", "unit_price" => "6250.00"})
 
-      assert [{:ok, _first}, {:invalid, ^row, [issue]}] = validate([line(%{}), row])
+      typed_row = typed(row)
+
+      assert [{:ok, _first}, {:invalid, ^typed_row, [issue]}] = validate([line(%{}), row])
       assert %{line: 2, column: "line_total", rule: {:max, 10_000}} = issue
     end
 
@@ -104,7 +108,9 @@ defmodule Refract.ValidateTest do
     test "a blank cell fails only :required, other rules skip it" do
       row = line(%{"unit_price" => "", "line_total" => ""})
 
-      assert [{:invalid, ^row, [issue]}] =
+      typed_row = typed(row)
+
+      assert [{:invalid, ^typed_row, [issue]}] =
                validate([row], invoice(columns: default_validation()[:columns]))
 
       assert %{line: 1, column: "line_total", rule: :required, value: nil} = issue
@@ -113,7 +119,9 @@ defmodule Refract.ValidateTest do
     test "a nil cell is blank, it fails :required and other rules skip it" do
       row = line(%{"unit_price" => nil, "line_total" => nil})
 
-      assert [{:invalid, ^row, [issue]}] =
+      typed_row = typed(row)
+
+      assert [{:invalid, ^typed_row, [issue]}] =
                validate([row], invoice(columns: default_validation()[:columns]))
 
       assert %{line: 1, column: "line_total", rule: :required, value: nil} = issue
@@ -127,8 +135,8 @@ defmodule Refract.ValidateTest do
                issues(validate([line(%{"sku" => false})], shape))
     end
 
-    test "min and max compare numbers, whatever their form" do
-      shape = invoice(columns: %{"line_total" => [{:min, 1}, {:max, 10_000}]})
+    test "min and max compare numbers, whatever their form, on an untyped column" do
+      shape = invoice(columns: %{"description" => [{:min, 1}, {:max, 10_000}]})
 
       for {value, expected} <- [
             {"10000", []},
@@ -137,7 +145,7 @@ defmodule Refract.ValidateTest do
             {7, []},
             {"$9,999.99", []}
           ] do
-        assert validate([line(%{"line_total" => value})], shape)
+        assert validate([line(%{"description" => value})], shape)
                |> issues()
                |> Enum.map(& &1.rule) ==
                  expected
@@ -155,7 +163,7 @@ defmodule Refract.ValidateTest do
     end
 
     test "above and below are strict, the bound itself fails" do
-      shape = invoice(columns: %{"line_total" => [{:above, 0}, {:below, 100}]})
+      shape = invoice(columns: %{"description" => [{:above, 0}, {:below, 100}]})
 
       for {value, expected} <- [
             {"50", []},
@@ -165,7 +173,7 @@ defmodule Refract.ValidateTest do
             {"$99.99", []},
             {"lots", [{:above, 0}]}
           ] do
-        assert validate([line(%{"line_total" => value})], shape)
+        assert validate([line(%{"description" => value})], shape)
                |> issues()
                |> Enum.map(& &1.rule) ==
                  expected
@@ -188,18 +196,18 @@ defmodule Refract.ValidateTest do
       assert validate([line(%{"line_total" => ""})], shape) |> issues() == []
     end
 
-    test "in takes one of a list, compared as text" do
+    test "in on a typed column compares values" do
       shape = invoice(columns: %{"qty" => [{:in, ["1", "2", "3"]}]})
 
       assert validate([line(%{"qty" => "2"})], shape) |> issues() == []
       assert validate([line(%{"qty" => Decimal.new("3")})], shape) |> issues() == []
 
-      assert [%{rule: {:in, ["1", "2", "3"]}}] =
+      assert [%{rule: {:in, [1, 2, 3]}}] =
                validate([line(%{"qty" => "9"})], shape) |> issues()
     end
 
     test "type rules and regexes work as row rules do, on text and native cells" do
-      shape = invoice(columns: %{"qty" => [:integer], "sku" => [~r/^[A-Z]-\d{3}$/]})
+      shape = invoice(columns: %{"sku" => [~r/^[A-Z]-\d{3}$/]})
 
       assert validate([line(%{"qty" => Decimal.new("4"), "sku" => "C-300"})], shape) |> issues() ==
                []
@@ -218,14 +226,19 @@ defmodule Refract.ValidateTest do
     test "a failing row rule is reported by its name, with no column" do
       row = line(%{"qty" => "3", "unit_price" => "12.50", "line_total" => "25.00"})
 
-      assert [{:invalid, ^row, [%{line: 1, column: nil, rule: :line_total_adds_up}]}] =
+      typed_row = typed(row)
+
+      assert [{:invalid, ^typed_row, [%{line: 1, column: nil, rule: :line_total_adds_up}]}] =
                validate([row])
     end
 
     test "a row rule that raises counts as failed" do
       row = line(%{"unit_price" => ""})
 
-      assert [{:invalid, ^row, [%{column: nil, rule: :line_total_adds_up}]}] = validate([row])
+      typed_row = typed(row)
+
+      assert [{:invalid, ^typed_row, [%{column: nil, rule: :line_total_adds_up}]}] =
+               validate([row])
     end
 
     test "column issues come before row issues" do
@@ -239,7 +252,8 @@ defmodule Refract.ValidateTest do
       row = line(%{"line_total" => "12500.00", "unit_price" => "6250.00"})
 
       assert [%{value: nil}] = validate([row]) |> issues()
-      assert [%{value: "12500.00"}] = validate([row], invoice(), values: true) |> issues()
+      assert [%{value: value}] = validate([row], invoice(), values: true) |> issues()
+      assert value == Decimal.new("12500.00")
     end
 
     test "rows are read only when the result is read" do
@@ -256,7 +270,7 @@ defmodule Refract.ValidateTest do
       shape = Shape.new(name: "plain", spec: spec())
 
       assert validate([line(%{"sku" => "anything"})], shape) == [
-               {:ok, line(%{"sku" => "anything"})}
+               {:ok, typed(line(%{"sku" => "anything"}))}
              ]
     end
 
@@ -278,7 +292,9 @@ defmodule Refract.ValidateTest do
     end
 
     test "validation is optional" do
-      assert %{columns: %{}, rows: []} = Shape.new(name: "plain", spec: spec()).validation
+      spec = Table.spec(header: [columns: %{"sku" => ["sku"]}])
+
+      assert %{columns: %{}, rows: []} = Shape.new(name: "plain", spec: spec).validation
     end
 
     test "a rule for a column the shape does not have raises naming it" do
@@ -345,18 +361,32 @@ defmodule Refract.ValidateTest do
     end
   end
 
+  describe "public api" do
+    test "grid validation goes through Grid.validate/3, its steps are not public" do
+      Code.ensure_loaded!(Validate)
+
+      refute function_exported?(Validate, :table, 3)
+      refute function_exported?(Validate, :fields, 4)
+      refute function_exported?(Validate, :document, 3)
+    end
+  end
+
   describe "Shape.from_map/1 validation" do
     test "column rules come from the map, rows stay elixir only" do
       map = %{
         "name" => "invoice",
         "header" => %{
-          "columns" => %{"sku" => ["sku"], "qty" => ["qty"], "line_total" => ["line total"]}
+          "columns" => %{
+            "sku" => ["sku"],
+            "qty" => %{"names" => ["qty"], "type" => "integer"},
+            "line_total" => %{"names" => ["line total"], "type" => "number"}
+          }
         },
         "validation" => %{
           "columns" => %{
             "sku" => ["required", "/^[A-Z]-\\d{3}$/"],
-            "qty" => ["integer", %{"min" => 1}],
-            "line_total" => ["required", "number", %{"max" => 10_000}, %{"in" => ["1", "2"]}]
+            "qty" => [%{"min" => 1}],
+            "line_total" => ["required", %{"max" => 10_000}, %{"in" => ["1", "2"]}]
           }
         }
       }
@@ -365,7 +395,13 @@ defmodule Refract.ValidateTest do
       assert %{columns: columns, rows: []} = shape.validation
       assert [:required, %Regex{}] = columns["sku"]
       assert columns["qty"] == [:integer, {:min, 1}]
-      assert columns["line_total"] == [:required, :number, {:max, 10_000}, {:in, ["1", "2"]}]
+
+      assert columns["line_total"] == [
+               :required,
+               :number,
+               {:max, 10_000},
+               {:in, [Decimal.new("1"), Decimal.new("2")]}
+             ]
     end
 
     test "above and below come from the map, as numbers or iso dates" do
@@ -414,14 +450,13 @@ defmodule Refract.ValidateTest do
         spec:
           Table.spec(
             header: [columns: @columns],
-            row: [match: %{"qty" => :number, "line_total" => :number}],
+            row: [match: %{"qty" => :typed, "line_total" => :typed}],
             stop: [{:contains, ~r/^total/i}]
           ),
         validation: [
           columns: %{
             "sku" => [:required],
-            "unit_price" => [:number],
-            "line_total" => [:required, :number, {:max, 10_000}]
+            "line_total" => [:required, {:max, 10_000}]
           }
         ]
       )
@@ -478,7 +513,7 @@ defmodule Refract.ValidateTest do
 
       assert [
                %{line: 6, column: "line_total", rule: :number},
-               %{line: 6, column: "qty", rule: {:recognition, :number}},
+               %{line: 6, column: "qty", rule: :integer},
                %{line: 6, column: "unit_price", rule: :number},
                %{line: 7, column: "line_total", rule: {:max, 10_000}}
              ] = result.issues
@@ -515,8 +550,10 @@ defmodule Refract.ValidateTest do
     test "values: true puts the cell in the issue" do
       source = invoice_csv(["C-300,press,1,12500.00,12500.00"])
 
-      assert {:ok, %{issues: [%{value: "12500.00"}]}} =
+      assert {:ok, %{issues: [%{value: value}]}} =
                CSV.validate(source, recognised(), values: true)
+
+      assert value == Decimal.new("12500.00")
 
       assert {:ok, %{issues: [%{value: nil}]}} = CSV.validate(source, recognised())
     end
@@ -540,7 +577,7 @@ defmodule Refract.ValidateTest do
           spec:
             Table.spec(
               header: [columns: @columns, required: ["sku", "line_total"], min_matches: 2],
-              row: [match: %{"qty" => :number, "line_total" => :number}]
+              row: [match: %{"qty" => :typed, "line_total" => :typed}]
             ),
           validation: [columns: %{"line_total" => [{:max, 10_000}]}]
         )
@@ -557,9 +594,9 @@ defmodule Refract.ValidateTest do
           spec:
             Table.spec(
               header: [columns: @columns, required: ["sku", "line_total"], min_matches: 2],
-              row: [match: %{"qty" => :number, "line_total" => :number}]
+              row: [match: %{"qty" => :typed, "line_total" => :typed}]
             ),
-          validation: [columns: %{"qty" => [:required, :integer]}]
+          validation: [columns: %{"qty" => [:required]}]
         )
 
       source = csv(["SKU,Line Total", "A-100,25.00", "B-200,396.00"])
@@ -575,9 +612,9 @@ defmodule Refract.ValidateTest do
           spec:
             Table.spec(
               header: [columns: @columns, required: ["sku", "line_total"], min_matches: 2],
-              row: [match: %{"line_total" => :number}]
+              row: [match: %{"line_total" => :typed}]
             ),
-          validation: [columns: %{"qty" => [:integer, {:min, 1}]}]
+          validation: [columns: %{"qty" => [{:min, 1}]}]
         )
 
       source = csv(["SKU,Line Total", "A-100,25.00", "B-200,396.00"])

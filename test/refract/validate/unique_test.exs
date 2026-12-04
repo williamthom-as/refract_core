@@ -9,6 +9,8 @@ defmodule Refract.Validate.UniqueTest do
   alias Refract.Validate
   alias Refract.Validate.Issue
 
+  import Refract.TestIssues, only: [describe_issue: 1]
+
   @columns %{
     "account" => ["account"],
     "order_no" => ["order no"],
@@ -42,8 +44,6 @@ defmodule Refract.Validate.UniqueTest do
   end
 
   defp csv(lines), do: {:string, Enum.join(lines, "\n") <> "\n"}
-
-  defp describe_issue(fields), do: Issue.describe(struct!(Issue, fields))
 
   describe "a unique column" do
     test "each later row holding a value seen before is an issue naming the first line" do

@@ -1,20 +1,28 @@
 defmodule Refract.Shape.FromMap do
   @moduledoc false
 
-  import Refract.String.Utils, only: [blank?: 1]
-
   alias Refract.Parse.Date, as: DateParser
   alias Refract.Shape
   alias Refract.Table
   alias Refract.Validate.Validator
+
+  import Refract.Cell, only: [blank?: 1]
 
   @keys ~w(name version markers header row stop max_misses validation fields)
   @header_keys ~w(columns required min_matches ignore)
   @row_keys ~w(match min_score)
   @marker_keys ~w(file content)
   @validation_keys ~w(columns unique)
-  @field_keys ~w(label take at rules)
-  @rule_names ~w(required unique integer number date datetime min max above below in)
+  @field_keys ~w(label take at rules type)
+  @long_column_keys ~w(names type)
+  @rule_names ~w(required unique integer number date datetime boolean typed min max above below in)
+  @type_words %{
+    "integer" => :integer,
+    "number" => :number,
+    "date" => :date,
+    "datetime" => :datetime,
+    "boolean" => :boolean
+  }
   @date_formats %{"iso" => :iso, "ymd" => :ymd, "dmy" => :dmy, "mdy" => :mdy}
 
   @spec run(term(), [Shape.from_map_opt()]) :: {:ok, Shape.t()} | {:error, Shape.error()}
@@ -184,6 +192,12 @@ defmodule Refract.Shape.FromMap do
 
   defp columns([], parsed), do: {:ok, parsed}
 
+  defp columns([{name, column} | rest], parsed) when is_binary(name) and is_map(column) do
+    with {:ok, long_form} <- long_column("header.columns." <> name, present(column)) do
+      columns(rest, Map.put(parsed, name, long_form))
+    end
+  end
+
   defp columns([{name, aliases} | rest], parsed) when is_binary(name) do
     case aliases("header.columns." <> name, aliases) do
       {:ok, aliases} -> columns(rest, Map.put(parsed, name, aliases))
@@ -192,6 +206,37 @@ defmodule Refract.Shape.FromMap do
   end
 
   defp columns([{name, _aliases} | _rest], _parsed), do: invalid("header.columns", name)
+
+  defp long_column(path, column) do
+    with :ok <- known_keys(column, @long_column_keys, path),
+         {:ok, names} <- column_names(path, Map.fetch(column, "names")),
+         {:ok, type} <- type_opts(path <> ".type", Map.fetch(column, "type")) do
+      {:ok, [names: names] ++ type}
+    end
+  end
+
+  defp column_names(path, {:ok, names}), do: aliases(path <> ".names", names)
+  defp column_names(path, :error), do: {:error, {:missing_key, path <> ".names"}}
+
+  defp type_opts(_path, :error), do: {:ok, []}
+
+  defp type_opts(path, {:ok, type}) do
+    with {:ok, type} <- type_term(path, type), do: {:ok, [type: type]}
+  end
+
+  defp type_term(_path, word) when is_map_key(@type_words, word),
+    do: {:ok, Map.fetch!(@type_words, word)}
+
+  defp type_term(_path, %{"number" => ["currency"]} = type) when map_size(type) == 1,
+    do: {:ok, {:number, [:currency]}}
+
+  defp type_term(path, %{"date" => formats} = type) when map_size(type) == 1,
+    do: dated(path, :date, formats, type)
+
+  defp type_term(path, %{"datetime" => formats} = type) when map_size(type) == 1,
+    do: dated(path, :datetime, formats, type)
+
+  defp type_term(path, type), do: invalid(path, type)
 
   defp aliases(path, aliases) when is_binary(aliases), do: aliases(path, [aliases], [])
   defp aliases(path, aliases) when is_list(aliases), do: aliases(path, aliases, [])
@@ -242,18 +287,21 @@ defmodule Refract.Shape.FromMap do
     end
   end
 
-  defp rule(_path, "integer"), do: {:ok, :integer}
-  defp rule(_path, "number"), do: {:ok, :number}
+  defp rule("row.match." <> _column, "typed"), do: {:ok, :typed}
+  defp rule(path, word) when is_map_key(@type_words, word), do: misplaced_type(path, word)
 
-  defp rule(path, %{"date" => formats} = rule) when map_size(rule) == 1,
-    do: dated(path, :date, formats, rule)
+  defp rule(path, %{"date" => _formats} = rule) when map_size(rule) == 1,
+    do: misplaced_type(path, "date")
 
-  defp rule(path, %{"datetime" => formats} = rule) when map_size(rule) == 1,
-    do: dated(path, :datetime, formats, rule)
+  defp rule(path, %{"datetime" => _formats} = rule) when map_size(rule) == 1,
+    do: misplaced_type(path, "datetime")
 
-  defp rule(_path, "date"), do: {:ok, :date}
-  defp rule(_path, "datetime"), do: {:ok, :datetime}
+  defp rule(path, %{"number" => _options} = rule) when map_size(rule) == 1,
+    do: misplaced_type(path, "number")
+
   defp rule(path, value), do: regex_only(path, value)
+
+  defp misplaced_type(path, word), do: {:error, {:misplaced_type, {path, word}}}
 
   defp fields(fields, validators) when is_map(fields),
     do: fields(Map.to_list(fields), validators, %{})
@@ -276,8 +324,9 @@ defmodule Refract.Shape.FromMap do
   defp field(path, field, validators) do
     with :ok <- known_keys(field, @field_keys, path),
          {:ok, rules} <- field_rules(path <> ".rules", Map.get(field, "rules", []), validators),
-         {:ok, find} <- field_find(path, field) do
-      {:ok, [rules: rules] ++ find}
+         {:ok, find} <- field_find(path, field),
+         {:ok, type} <- type_opts(path <> ".type", Map.fetch(field, "type")) do
+      {:ok, [rules: rules] ++ type ++ find}
     end
   end
 

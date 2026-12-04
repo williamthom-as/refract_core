@@ -7,35 +7,13 @@ defmodule Refract.Grid.LocateTest do
   alias Refract.Grid
   alias Refract.Table
 
+  import Refract.TestSpecs, only: [invoice_spec: 0]
+
+  import Refract.TestGrids, only: [load!: 1]
+
   @layouts Path.expand("../../fixtures/layouts", __DIR__)
 
-  @columns %{
-    "vendor" => ["vendor", "supplier"],
-    "sku" => ["sku", "product code"],
-    "item" => ["item", "description"],
-    "cost_per_kg" => ["cost/kg", "unit price"],
-    "kg" => ["kg", "qty"],
-    "total" => ["line total", "amount"]
-  }
-
   defp layout(name), do: Path.join(@layouts, name)
-
-  defp load!(source) do
-    {:ok, grid} = CSV.load(source)
-
-    grid
-  end
-
-  defp invoice_spec(opts \\ []) do
-    defaults = [
-      header: [columns: @columns, required: ["sku", "total"], min_matches: 4],
-      row: [match: %{"sku" => :integer, "total" => :number}],
-      stop: [:blank, {:contains, ~r/invoice total/i}],
-      max_misses: 1
-    ]
-
-    Table.spec(Keyword.merge(defaults, opts))
-  end
 
   defp same_table!(name, opts \\ []) do
     assert {:ok, from_grid} = Grid.locate(load!(layout(name)), invoice_spec(), opts)
