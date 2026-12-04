@@ -6,7 +6,7 @@ defmodule Refract.Validate.Check do
   alias Refract.Validate.Rules
   alias Refract.Validate.Validator
 
-  import Refract.String.Utils, only: [blank?: 1, text: 1]
+  import Refract.Cell, only: [blank?: 1, text: 1]
   import Refract.Table.Spec.TypeRule, only: [is_type_rule: 1]
   import Refract.Utils, only: [truthy?: 1]
 

@@ -1,11 +1,11 @@
 defmodule Refract.Validate.Unique do
   @moduledoc false
 
-  import Refract.String.Utils, only: [blank?: 1]
-
   alias Refract.Validate.CrossRow.Ctx
   alias Refract.Validate.Issue
   alias Refract.Validate.Seen
+
+  import Refract.Cell, only: [blank?: 1]
 
   @enforce_keys [:columns, :seen]
 

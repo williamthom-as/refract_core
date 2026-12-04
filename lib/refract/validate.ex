@@ -17,7 +17,6 @@ defmodule Refract.Validate do
   alias Refract.Shape.Field
   alias Refract.Table.Locate
   alias Refract.Table.Report
-
   alias Refract.Validate.Check
   alias Refract.Validate.CrossRow
   alias Refract.Validate.Ctx
@@ -27,7 +26,7 @@ defmodule Refract.Validate do
   alias Refract.Validate.Unique
 
   import Refract.ArgValidator, only: [validate_positive_integer!: 2]
-  import Refract.String.Utils, only: [blank?: 1]
+  import Refract.Cell, only: [blank?: 1]
   import Refract.Validate.Issue, only: [shown: 2]
 
   @type opt ::
@@ -201,7 +200,7 @@ defmodule Refract.Validate do
   defp identify_by(nil), do: nil
   defp identify_by(column) when is_binary(column), do: [column]
 
-  defp identify_by([_ | _] = columns) do
+  defp identify_by([_column | _rest] = columns) do
     if Enum.all?(columns, &is_binary/1), do: columns, else: invalid_identify_by(columns)
   end
 

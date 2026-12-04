@@ -1,12 +1,12 @@
 defmodule Refract.Shape.FromMap do
   @moduledoc false
 
-  import Refract.String.Utils, only: [blank?: 1]
-
   alias Refract.Parse.Date, as: DateParser
   alias Refract.Shape
   alias Refract.Table
   alias Refract.Validate.Validator
+
+  import Refract.Cell, only: [blank?: 1]
 
   @keys ~w(name version markers header row stop max_misses validation fields)
   @header_keys ~w(columns required min_matches ignore)

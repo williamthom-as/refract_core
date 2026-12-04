@@ -3,15 +3,13 @@ defmodule Refract.Classify.Suggest do
 
   alias Refract.Clean
   alias Refract.Shape
-
   alias Refract.Table.Locate
   alias Refract.Table.Report.Column
   alias Refract.Table.Report.Line
-
   alias Refract.Table.Spec.Header
   alias Refract.Table.Spec.Row
 
-  import Refract.String.Utils, only: [blank?: 1, blank_line?: 1, normalise: 1]
+  import Refract.Cell, only: [blank?: 1, blank_line?: 1, normalise: 1]
 
   @type opt :: {:within, non_neg_integer()} | {:header_row, pos_integer() | nil}
 

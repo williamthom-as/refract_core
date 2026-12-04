@@ -1,10 +1,10 @@
 defmodule Refract.Table.Cast do
   @moduledoc false
 
-  import Refract.String.Utils, only: [blank?: 1]
-
   alias Refract.Parse
   alias Refract.Table.Spec.Row
+
+  import Refract.Cell, only: [blank?: 1]
 
   @spec row(Refract.row(), %{String.t() => Row.type()}) :: Refract.row()
 

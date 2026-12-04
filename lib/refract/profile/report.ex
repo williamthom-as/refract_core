@@ -8,7 +8,7 @@ defmodule Refract.Profile.Report do
   alias Refract.Profile.Variant
   alias Refract.Shape
 
-  import Refract.String.Utils, only: [text: 1]
+  import Refract.Cell, only: [text: 1]
 
   @spec header() :: [String.t()]
 
@@ -27,7 +27,7 @@ defmodule Refract.Profile.Report do
   end
 
   def rows(%Result{shape: %Shape{name: name, version: version}, columns: columns}, :values) do
-    for {column, %Column{values: [_ | _] = values}} <- Enum.sort(columns),
+    for {column, %Column{values: [_value | _rest] = values}} <- Enum.sort(columns),
         %Variant{value: value, count: count} = variant <- values,
         {file, lines} <- places(variant) do
       %{

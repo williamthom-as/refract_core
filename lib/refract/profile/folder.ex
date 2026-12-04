@@ -84,7 +84,7 @@ defmodule Refract.Profile.Folder do
   end
 
   defp profile_shape(
-         {{name, _version} = key, [{:match, shape, _path, _reader} | _] = matched},
+         {{name, _version} = key, [{:match, shape, _path, _reader} | _rest] = matched},
          fuzzy,
          ctx
        ) do

@@ -23,6 +23,8 @@ defmodule Refract.Validate.Rules do
 
   @type document_rule :: {atom(), (document() -> as_boolean(term()))}
 
+  defstruct columns: %{}, rows: [], document: [], unique: []
+
   @type t :: %__MODULE__{
           columns: %{String.t() => [rule()]},
           rows: [row_rule()],
@@ -30,11 +32,9 @@ defmodule Refract.Validate.Rules do
           unique: [[String.t()]]
         }
 
-  defstruct columns: %{}, rows: [], document: [], unique: []
+  @spec new(keyword(), %{String.t() => term()}) :: t()
 
-  @spec new!(keyword(), %{String.t() => term()}) :: t()
-
-  def new!(opts, column_names) do
+  def new(opts, column_names) do
     opts = Keyword.validate!(opts, columns: %{}, rows: [], document: [], unique: [])
 
     columns = Keyword.fetch!(opts, :columns)

@@ -16,7 +16,7 @@ defmodule Refract.Classify.Score do
   alias Refract.Table.Scan
   alias Refract.Table.Spec.Header
 
-  import Refract.String.Utils, only: [blank_line?: 1]
+  import Refract.Cell, only: [blank_line?: 1]
 
   @type pick :: :best | :first
 
@@ -80,15 +80,16 @@ defmodule Refract.Classify.Score do
     %{result | file: facts, drift: Drift.from(result)}
   end
 
-  defp above_header([%Candidate{header: %Report.Line{passed: true, row: row}} | _]), do: row - 1
-  defp above_header(_), do: nil
+  defp above_header([%Candidate{header: %Report.Line{passed: true, row: row}} | _rest]),
+    do: row - 1
+
+  defp above_header(_candidates), do: nil
 
   defp blank_lines(sample), do: Enum.count(sample, &blank_line?/1)
 
   defp pick(:best, shapes, %Ctx{margin: margin} = ctx) do
     shapes
-    |> Enum.map(&candidate(&1, ctx))
-    |> Enum.map(&Markers.add(&1, ctx))
+    |> Enum.map(&(&1 |> candidate(ctx) |> Markers.add(ctx)))
     |> Verdict.best(margin, ctx.min_score)
   end
 

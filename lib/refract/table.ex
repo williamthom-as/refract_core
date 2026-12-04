@@ -29,7 +29,6 @@ defmodule Refract.Table do
   alias Refract.Table.Locate
   alias Refract.Table.Report
   alias Refract.Table.Scan
-
   alias Refract.Table.Spec
   alias Refract.Table.Spec.Header
   alias Refract.Table.Spec.Row

@@ -18,7 +18,6 @@ defmodule Refract.Grid do
 
   alias Refract.Grid.Classify
   alias Refract.Grid.Lookup
-
   alias Refract.Shape
   alias Refract.Shape.Field
   alias Refract.Table

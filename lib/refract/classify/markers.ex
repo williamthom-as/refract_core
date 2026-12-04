@@ -6,7 +6,7 @@ defmodule Refract.Classify.Markers do
   alias Refract.Classify.Marker
   alias Refract.Shape
 
-  import Refract.String.Utils, only: [blank?: 1]
+  import Refract.Cell, only: [blank?: 1]
 
   @spec add(Candidate.t(), Ctx.t()) :: Candidate.t()
 

@@ -91,6 +91,11 @@ defmodule Refract.CSV.FactsTest do
     test "a given separator is reported as given" do
       assert %{delimiter: ";", delimiter_source: :given} = facts("crlf.csv", separator: ";")
     end
+
+    test "a separator the reader cannot open is an error, as open says" do
+      assert Refract.CSV.facts({:string, "a,b\n1,2\n"}, separator: "x") ==
+               {:error, {:unsupported_separator, "x"}}
+    end
   end
 
   describe "sources" do

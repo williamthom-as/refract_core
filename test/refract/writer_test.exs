@@ -77,6 +77,25 @@ defmodule Refract.WriterTest do
 
       assert {:error, :enoent} = StubWriter.write([%{"id" => "1"}], path)
     end
+
+    test "rows that exit leave no tmp file behind", %{tmp_dir: dir} do
+      rows = Stream.map([%{"id" => "1"}], fn _row -> exit(:boom) end)
+
+      assert catch_exit(StubWriter.write(rows, Path.join(dir, "out.txt"))) == :boom
+      assert File.ls!(dir) == []
+    end
+
+    test "rows that throw leave no tmp file behind", %{tmp_dir: dir} do
+      rows = Stream.map([%{"id" => "1"}], fn _row -> throw(:boom) end)
+
+      assert catch_throw(StubWriter.write(rows, Path.join(dir, "out.txt"))) == :boom
+      assert File.ls!(dir) == []
+    end
+
+    test "write_chunks needs rows_per_file, there is no write_chunks/2" do
+      refute function_exported?(StubWriter, :write_chunks, 2)
+      refute function_exported?(Refract.CSV, :write_chunks, 2)
+    end
   end
 
   describe "cells/2" do

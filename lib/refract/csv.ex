@@ -62,7 +62,7 @@ defmodule Refract.CSV do
     with {:ok, format} <- Facts.format(source, Keyword.fetch!(opts, :separator)),
          :ok <- supported(format, encoding),
          {:ok, parser} <- Parsers.for_separator(format.separator),
-         {:ok, content} <- Source.open(source, opts) do
+         {:ok, content} <- Source.open(source) do
       {:ok,
        content
        |> parser.to_line_stream()

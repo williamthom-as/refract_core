@@ -1,16 +1,16 @@
 defmodule Refract.Table.Spec.Header do
   @moduledoc false
 
-  @enforce_keys [:columns, :required, :min_matches, :lookup, :regexes]
-
-  defstruct [:columns, :required, :min_matches, :lookup, :regexes, ignore: [], types: %{}]
-
-  import Refract.String.Utils, only: [blank?: 1, header_cell: 1, normalise: 1]
-  import Refract.Table.Spec.TypeRule, only: [is_type_rule: 1]
-
   alias Refract.ArgValidator
   alias Refract.Table.Report
   alias Refract.Table.Spec.Row
+
+  import Refract.Cell, only: [blank?: 1, header_cell: 1, normalise: 1]
+  import Refract.Table.Spec.TypeRule, only: [is_type_rule: 1]
+
+  @enforce_keys [:columns, :required, :min_matches, :lookup, :regexes]
+
+  defstruct [:columns, :required, :min_matches, :lookup, :regexes, ignore: [], types: %{}]
 
   @type t :: %__MODULE__{
           columns: %{String.t() => [String.t() | Regex.t()]},
@@ -23,6 +23,12 @@ defmodule Refract.Table.Spec.Header do
         }
 
   @type rank :: {0 | 1, non_neg_integer()}
+
+  @type positions :: %{String.t() => non_neg_integer()}
+
+  @type miss :: %{matched: [String.t()], missing: [String.t()]}
+
+  @type report :: Report.Line.t()
 
   @spec new(keyword()) :: t()
 
@@ -175,7 +181,7 @@ defmodule Refract.Table.Spec.Header do
     raise ArgumentError, "header column name must be a string, got: #{inspect(column)}"
   end
 
-  defp validate_aliases(_column, [_ | _]), do: :ok
+  defp validate_aliases(_column, [_alias | _rest]), do: :ok
 
   defp validate_aliases(column, []) do
     raise ArgumentError, "header column #{column} has no aliases"
@@ -212,12 +218,6 @@ defmodule Refract.Table.Spec.Header do
   defp validate_ignored(name) do
     raise ArgumentError, "header ignore must be a string or regex, got: #{inspect(name)}"
   end
-
-  @type positions :: %{String.t() => non_neg_integer()}
-
-  @type miss :: %{matched: [String.t()], missing: [String.t()]}
-
-  @type report :: Report.Line.t()
 
   @spec matches(t(), Refract.raw_row()) :: {:ok, positions()} | {:error, miss()}
 

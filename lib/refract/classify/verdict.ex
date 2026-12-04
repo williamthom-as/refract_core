@@ -27,7 +27,7 @@ defmodule Refract.Classify.Verdict do
   defp status_rank(:rows_failed), do: 1
   defp status_rank(:no_header), do: 2
 
-  defp decide([], [top | _] = candidates, _margin, min_score) do
+  defp decide([], [top | _rest] = candidates, _margin, min_score) do
     %Result{
       verdict: :unknown,
       reason: top.status,
@@ -39,7 +39,7 @@ defmodule Refract.Classify.Verdict do
   defp decide([only], candidates, _margin, _min_score), do: match(only, nil, candidates)
 
   defp decide(
-         [%Candidate{score: top} = first, %Candidate{score: next} | _],
+         [%Candidate{score: top} = first, %Candidate{score: next} | _rest],
          candidates,
          margin,
          _min_score
@@ -48,7 +48,7 @@ defmodule Refract.Classify.Verdict do
     match(first, nil, candidates)
   end
 
-  defp decide([%Candidate{score: top} | _] = matched, candidates, margin, _min_score) do
+  defp decide([%Candidate{score: top} | _rest] = matched, candidates, margin, _min_score) do
     matched
     |> Enum.take_while(&(top - &1.score < margin))
     |> most(&marker_hits/1)

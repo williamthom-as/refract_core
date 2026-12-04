@@ -19,9 +19,9 @@ defmodule Refract.Shape.Field do
           rules: [Rules.rule()]
         }
 
-  @spec new!(keyword()) :: t()
+  @spec new(keyword()) :: t()
 
-  def new!(opts) do
+  def new(opts) do
     opts = Keyword.validate!(opts, label: nil, at: nil, take: :right, rules: [], type: nil)
 
     label = Keyword.fetch!(opts, :label)

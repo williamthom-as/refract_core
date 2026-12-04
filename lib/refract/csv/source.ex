@@ -1,15 +1,15 @@
 defmodule Refract.CSV.Source do
   @moduledoc false
 
-  @spec open(Refract.source(), keyword()) :: {:ok, Enumerable.t()} | {:error, term()}
+  @spec open(Refract.source()) :: {:ok, Enumerable.t()} | {:error, term()}
 
-  def open({:string, content}, _opts), do: {:ok, [content]}
+  def open({:string, content}), do: {:ok, [content]}
 
-  def open({:stream, lines}, _opts) do
+  def open({:stream, lines}) do
     {:ok, lines}
   end
 
-  def open(path, _opts) when is_binary(path) do
+  def open(path) when is_binary(path) do
     case File.open(path) do
       {:ok, file} ->
         # pref File.open/close over .exists? for better io errors
@@ -22,7 +22,7 @@ defmodule Refract.CSV.Source do
     end
   end
 
-  def open(source, _opts) do
+  def open(source) do
     {:error, {:unsupported_source, source}}
   end
 

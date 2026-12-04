@@ -11,12 +11,16 @@ defmodule Refract.Classify.Result do
   alias Refract.Shape
   alias Refract.Table.Report
 
-  import Refract.String.Utils, only: [text: 1]
+  import Refract.Cell, only: [text: 1]
 
   @type verdict :: :match | :ambiguous | :unknown
 
   @type reason ::
           :rows_failed | :no_header | :within_margin | :markers | :wider_header | :most_columns
+
+  @enforce_keys [:verdict]
+
+  defstruct [:verdict, :reason, :shape, :file, :drift, :reader, candidates: []]
 
   @type t :: %__MODULE__{
           verdict: verdict(),
@@ -27,10 +31,6 @@ defmodule Refract.Classify.Result do
           reader: {module(), keyword()} | nil,
           candidates: [Candidate.t()]
         }
-
-  @enforce_keys [:verdict]
-
-  defstruct [:verdict, :reason, :shape, :file, :drift, :reader, candidates: []]
 
   @spec to_map(t()) :: map()
 

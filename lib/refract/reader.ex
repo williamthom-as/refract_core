@@ -38,6 +38,25 @@ defmodule Refract.Reader do
       end
   """
 
+  alias Refract.ArgValidator
+  alias Refract.Classify
+  alias Refract.Classify.Score
+  alias Refract.Classify.SourceFacts
+  alias Refract.Errors.ParseError
+  alias Refract.Grid
+  alias Refract.Profile
+  alias Refract.Profile.Count
+  alias Refract.Shape
+  alias Refract.Source
+  alias Refract.Table
+  alias Refract.Table.ColumnNames
+  alias Refract.Table.Locate
+  alias Refract.Table.Spec
+  alias Refract.Validate
+  alias Refract.Validate.Rules
+
+  import Refract.Utils, only: [exports?: 3]
+
   @callback open(source :: Refract.source(), opts :: keyword()) ::
               {:ok, Enumerable.t()} | {:error, term()}
 
@@ -51,25 +70,6 @@ defmodule Refract.Reader do
   @callback indexing() :: :lines | :records
 
   @optional_callbacks facts: 2, extensions: 0, indexing: 0
-
-  import Refract.Utils, only: [exports?: 3]
-
-  alias Refract.ArgValidator
-  alias Refract.Classify
-  alias Refract.Classify.Facts
-  alias Refract.Classify.Score
-  alias Refract.Errors.ParseError
-  alias Refract.Grid
-  alias Refract.Profile
-  alias Refract.Profile.Count
-  alias Refract.Shape
-  alias Refract.Source
-  alias Refract.Table
-  alias Refract.Table.ColumnNames
-  alias Refract.Table.Locate
-  alias Refract.Table.Spec
-  alias Refract.Validate
-  alias Refract.Validate.Rules
 
   defmacro __using__(_opts) do
     quote do
@@ -162,7 +162,7 @@ defmodule Refract.Reader do
       result =
         raw
         |> Classify.lines(shapes, classify_opts)
-        |> Facts.Source.add(reader, source, open_opts)
+        |> SourceFacts.add(reader, source, open_opts)
 
       {:ok, %{result | reader: {reader, open_opts}}}
     end)

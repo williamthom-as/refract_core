@@ -27,9 +27,15 @@ defmodule Refract.Shape do
   alias Refract.Table.Spec
   alias Refract.Validate.Rules
 
-  import Refract.String.Utils, only: [blank?: 1]
+  import Refract.Cell, only: [blank?: 1]
+
+  @markers_validation_error "markers must be a list of {:file, Regex.t()} or {:content, Regex.t()}"
 
   @type marker :: {:file, Regex.t()} | {:content, Regex.t()}
+
+  @enforce_keys [:name, :version, :spec]
+
+  defstruct [:name, :version, :spec, :markers, :validation, fields: %{}]
 
   @type t :: %__MODULE__{
           name: String.t(),
@@ -39,10 +45,6 @@ defmodule Refract.Shape do
           validation: Rules.t(),
           fields: %{String.t() => Field.t()}
         }
-
-  @enforce_keys [:name, :version, :spec]
-
-  defstruct [:name, :version, :spec, :markers, :validation, fields: %{}]
 
   @type opt ::
           {:name, String.t()}
@@ -136,7 +138,7 @@ defmodule Refract.Shape do
       opts
       |> Keyword.fetch!(:validation)
       |> typed_validation(spec.header.types)
-      |> Rules.new!(spec.header.columns)
+      |> Rules.new(spec.header.columns)
 
     fields = fields(Keyword.fetch!(opts, :fields))
 
@@ -168,7 +170,7 @@ defmodule Refract.Shape do
   defp typed_columns(columns, _types), do: columns
 
   defp fields(fields) when is_map(fields),
-    do: Map.new(fields, fn {name, opts} -> {field_name(name), Field.new!(opts)} end)
+    do: Map.new(fields, fn {name, opts} -> {field_name(name), Field.new(opts)} end)
 
   defp fields(fields) do
     raise ArgumentError, "fields must be a map of names to field options, got: #{inspect(fields)}"
@@ -236,21 +238,27 @@ defmodule Refract.Shape do
     end
   end
 
-  defp validate_name(_), do: raise(ArgumentError, "name must be a string")
+  defp validate_name(name) do
+    raise ArgumentError, "name must be a string, got: #{inspect(name)}"
+  end
 
   defp validate_spec(%Spec{}), do: :ok
 
-  defp validate_spec(_), do: raise(ArgumentError, "spec must be a Refract.Table.Spec")
-
-  @markers_validation_error "markers must be a list of {:file, Regex.t()} or {:content, Regex.t()}"
+  defp validate_spec(spec) do
+    raise ArgumentError, "spec must be a Refract.Table.Spec, got: #{inspect(spec)}"
+  end
 
   defp validate_markers(markers) when is_list(markers) do
     Enum.each(markers, fn
       {:file, regex} when is_struct(regex, Regex) -> :ok
       {:content, regex} when is_struct(regex, Regex) -> :ok
-      _ -> raise ArgumentError, @markers_validation_error
+      marker -> invalid_markers(marker)
     end)
   end
 
-  defp validate_markers(_), do: raise(ArgumentError, @markers_validation_error)
+  defp validate_markers(markers), do: invalid_markers(markers)
+
+  defp invalid_markers(markers) do
+    raise ArgumentError, "#{@markers_validation_error}, got: #{inspect(markers)}"
+  end
 end

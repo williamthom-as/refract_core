@@ -7,7 +7,7 @@ defmodule Refract.Query.Engine do
 
   @callback open(opts :: keyword()) :: {:ok, state()} | {:error, term()}
 
-  @callback close(state()) :: :ok
+  @callback close(state()) :: :ok | {:error, term()}
 
   @callback table(
               state(),

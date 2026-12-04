@@ -12,7 +12,7 @@ defmodule Refract.Profile.Count do
   alias Refract.Table.Report
   alias Refract.Table.Spec
 
-  import Refract.String.Utils, only: [blank?: 1]
+  import Refract.Cell, only: [blank?: 1]
 
   defstruct blanks: 0, seen: 0, values: %{}, capped: false
 

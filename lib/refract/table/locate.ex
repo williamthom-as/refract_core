@@ -9,7 +9,7 @@ defmodule Refract.Table.Locate do
   alias Refract.Table.Spec
   alias Refract.Table.Spec.Header
 
-  import Refract.String.Utils, only: [blank?: 1]
+  import Refract.Cell, only: [blank?: 1]
 
   @type header_miss :: %{row: pos_integer(), matched: [String.t()], missing: [String.t()]} | nil
 
@@ -151,7 +151,7 @@ defmodule Refract.Table.Locate do
   defp validate_on_miss(on_miss) when on_miss in [:skip, :keep], do: :ok
 
   defp validate_on_miss(on_miss) do
-    raise ArgumentError, "unknown on_miss: #{inspect(on_miss)}"
+    raise ArgumentError, "on_miss must be :skip or :keep, got: #{inspect(on_miss)}"
   end
 
   defp find_header(raw, spec, within, nil) do

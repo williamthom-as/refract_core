@@ -1,11 +1,11 @@
-defmodule Refract.String.Utils do
+defmodule Refract.Cell do
   @moduledoc false
 
   @spec blank?(term()) :: boolean()
 
   def blank?(value) when is_binary(value), do: String.trim(value) == ""
   def blank?(nil), do: true
-  def blank?(_), do: false
+  def blank?(_value), do: false
 
   @spec blank_line?([term()]) :: boolean()
 

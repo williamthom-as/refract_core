@@ -16,7 +16,6 @@ defmodule Refract.Privacy.Pseudonym do
   """
 
   alias Refract.Privacy.Keyring
-
   alias Refract.Privacy.Pseudonym.FF1
 
   @type alphabet :: :digits | :hex | :base36 | :alphanumeric | String.t()
@@ -89,5 +88,10 @@ defmodule Refract.Privacy.Pseudonym do
     do: "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
   defp alphabet(custom) when is_binary(custom), do: custom
-  defp alphabet(other), do: raise(ArgumentError, "unknown alphabet: #{inspect(other)}")
+
+  defp alphabet(other) do
+    raise ArgumentError,
+          "alphabet must be :digits, :hex, :base36, :alphanumeric or a string, got: " <>
+            inspect(other)
+  end
 end

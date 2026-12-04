@@ -7,7 +7,7 @@ defmodule Refract.Table.Body do
   alias Refract.Table.Spec.Header
   alias Refract.Table.Spec.Row
 
-  import Refract.String.Utils, only: [blank_line?: 1]
+  import Refract.Cell, only: [blank_line?: 1]
 
   @enforce_keys [:spec, :positions, :values, :misses]
 

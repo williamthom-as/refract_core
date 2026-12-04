@@ -28,7 +28,14 @@ defmodule Refract.QueryTest do
     end
 
     test "engine is required" do
-      assert_raise KeyError, ~r/engine/, fn -> Query.open() end
+      assert_raise KeyError, ~r/engine/, fn -> Query.open([]) end
+    end
+
+    test "the arity says options are required, there is no open/0" do
+      Code.ensure_loaded!(Query)
+
+      refute function_exported?(Query, :open, 0)
+      refute function_exported?(Query, :open!, 0)
     end
 
     test "an engine without open/1 raises" do

@@ -16,9 +16,9 @@ defmodule Refract.Writer.Lookup do
     [Refract.CSV | writers]
     |> Map.new(&{&1.extension(), &1})
     |> Map.fetch(extension)
-    |> case do
-      {:ok, writer} -> {:ok, writer}
-      :error -> {:error, {:unsupported, extension}}
-    end
+    |> found(extension)
   end
+
+  defp found({:ok, writer}, _extension), do: {:ok, writer}
+  defp found(:error, extension), do: {:error, {:unsupported, extension}}
 end

@@ -1,4 +1,4 @@
-defmodule Refract.Classify.Facts.Source do
+defmodule Refract.Classify.SourceFacts do
   @moduledoc false
 
   alias Refract.Classify.Facts

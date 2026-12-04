@@ -17,7 +17,7 @@ defmodule Refract.Validate.Issue do
   alias Refract.Validate.Check
   alias Refract.Validate.Rules
 
-  import Refract.String.Utils, only: [text: 1]
+  import Refract.Cell, only: [text: 1]
 
   @enforce_keys [:rule]
 

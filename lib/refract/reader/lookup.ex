@@ -93,8 +93,11 @@ defmodule Refract.Reader.Lookup do
 
   defp validate_unique_extensions(extensions) do
     case extensions -- Enum.uniq(extensions) do
-      [] -> :ok
-      [extension | _] -> raise ArgumentError, "more than one reader claims #{inspect(extension)}"
+      [] ->
+        :ok
+
+      [extension | _rest] ->
+        raise ArgumentError, "more than one reader claims #{inspect(extension)}"
     end
   end
 end

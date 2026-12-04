@@ -7,14 +7,14 @@ defmodule Refract.Rows.Ctx do
       end)
   """
 
+  @enforce_keys [:row, :column]
+
+  defstruct [:row, :column]
+
   @type t :: %__MODULE__{
           row: Refract.row(),
           column: String.t()
         }
-
-  @enforce_keys [:row, :column]
-
-  defstruct [:row, :column]
 
   @spec new(Refract.row(), String.t()) :: t()
 
